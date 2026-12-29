@@ -368,6 +368,36 @@
             { id: 'y26_m3', cat: 'y26', diff: 'mega', type: 'estimate', q: 'Hoeveel miljoen mensen woonden er in 2026 ongeveer in België?', a: 11.8, unit: 'miljoen' }
         ];
 
+        // Logische tussendoor-rondes (alleen keuzeknoppen, geen toetsenbord!)
+        const LOGIC_CAT = { id: 'logic', name: 'Logische Tussendoor-ronde', color: '#14b8a6', icon: '🧩' };
+        const LOGIC_DIFF = { label: 'Bonus', pts: 3, color: 'bg-teal-600 border-teal-400' };
+        const LOGIC_QUESTIONS = [
+            // Reeks aanvullen
+            { id: 'log_r1', cat: 'logic', diff: 'logic', type: 'mc', q: '🔢 Reeks aanvullen: 2, 4, 8, 16, ?', o: ['24', '30', '32', '64'], a: 2 },
+            { id: 'log_r2', cat: 'logic', diff: 'logic', type: 'mc', q: '🔢 Reeks aanvullen: 1, 1, 2, 3, 5, 8, ?', o: ['11', '12', '13', '15'], a: 2 },
+            { id: 'log_r3', cat: 'logic', diff: 'logic', type: 'mc', q: '🔢 Reeks aanvullen: 5, 10, 20, 35, 55, ?', o: ['75', '80', '85', '90'], a: 1 },
+            { id: 'log_r4', cat: 'logic', diff: 'logic', type: 'mc', q: '🔤 Reeks aanvullen: M, D, W, D, V, ?', o: ['M', 'Z', 'O', 'J'], a: 1 },
+            { id: 'log_r5', cat: 'logic', diff: 'logic', type: 'mc', q: '🔢 Reeks aanvullen: 100, 95, 85, 70, 50, ?', o: ['20', '25', '30', '35'], a: 1 },
+
+            // Mini-Sudoku 4x4 (op TV als rooster getoond, op GSM gewoon 1-4 kiezen)
+            { id: 'log_s1', cat: 'logic', diff: 'logic', type: 'sudoku', q: '🧩 Mini-Sudoku: Welk getal hoort op het ?', grid: [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, '?', 3, 4, 3, 2, 1], o: ['1', '2', '3', '4'], a: 3 },
+            { id: 'log_s2', cat: 'logic', diff: 'logic', type: 'sudoku', q: '🧩 Mini-Sudoku: Welk getal hoort op het ?', grid: [2, 1, 4, 3, 4, 3, '?', 1, 1, 2, 3, 4, 3, 4, 1, 2], o: ['1', '2', '3', '4'], a: 1 },
+            { id: 'log_s3', cat: 'logic', diff: 'logic', type: 'sudoku', q: '🧩 Mini-Sudoku: Welk getal hoort op het ?', grid: [4, '?', 2, 3, 2, 3, 4, 1, 3, 2, 1, 4, 1, 4, 3, 2], o: ['1', '2', '3', '4'], a: 0 },
+            { id: 'log_s4', cat: 'logic', diff: 'logic', type: 'sudoku', q: '🧩 Mini-Sudoku: Welk getal hoort op het ?', grid: [3, 4, 1, 2, 1, 2, 3, 4, 4, 3, 2, 1, 2, 1, 4, '?'], o: ['1', '2', '3', '4'], a: 2 },
+
+            // Snelle rekensommen
+            { id: 'log_m1', cat: 'logic', diff: 'logic', type: 'mc', q: '🧠 Snelle rekensom: 7 × 8 + 14 − 5 = ?', o: ['63', '65', '67', '71'], a: 1 },
+            { id: 'log_m2', cat: 'logic', diff: 'logic', type: 'mc', q: '🧠 Snelle rekensom: 12 × 5 − 18 = ?', o: ['40', '42', '44', '46'], a: 1 },
+            { id: 'log_m3', cat: 'logic', diff: 'logic', type: 'mc', q: '🧠 Snelle rekensom: 9 × 6 + 16 ÷ 2 = ?', o: ['60', '62', '64', '70'], a: 1 },
+            { id: 'log_m4', cat: 'logic', diff: 'logic', type: 'mc', q: '🧠 Snelle rekensom: 150 ÷ 3 + 27 = ?', o: ['75', '77', '79', '81'], a: 1 },
+
+            // Wat hoort er niet thuis?
+            { id: 'log_o1', cat: 'logic', diff: 'logic', type: 'mc', q: '👀 Wat hoort er niet thuis?', o: ['🍎 Appel', '🍌 Banaan', '🥕 Wortel', '🍓 Aardbei'], a: 2 },
+            { id: 'log_o2', cat: 'logic', diff: 'logic', type: 'mc', q: '👀 Wat hoort er niet thuis?', o: ['Parijs', 'Rome', 'Berlijn', 'Antwerpen'], a: 3 },
+            { id: 'log_o3', cat: 'logic', diff: 'logic', type: 'mc', q: '👀 Wat hoort er niet thuis?', o: ['Maart', 'Mei', 'Juni', 'Augustus'], a: 2 },
+            { id: 'log_o4', cat: 'logic', diff: 'logic', type: 'mc', q: '👀 Wat hoort er niet thuis?', o: ['Viool', 'Gitaar', 'Trompet', 'Piano'], a: 2 }
+        ];
+
         // ==========================================
         // 3. APP STATE & HELPERS
         // ==========================================
@@ -428,7 +458,7 @@
             set(customQuestionsRef, obj).catch(err => console.error("Kon eigen vragen niet opslaan:", err));
         }
         function getAllQuestions() {
-            return [...QUESTIONS_DB, ...loadCustomQuestions()];
+            return [...QUESTIONS_DB, ...loadCustomQuestions(), ...LOGIC_QUESTIONS];
         }
 
         function generateRoomCode() {
@@ -441,6 +471,7 @@
         }
 
         function getCategory(id) {
+            if (id === 'logic') return LOGIC_CAT;
             return CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
         }
 
@@ -640,6 +671,7 @@
                 hostId: userId,
                 createdAt: Date.now(),
                 status: 'lobby',
+                roundNumber: 0,
                 settings: {
                     targetScore: 25,
                     readTimeSec: 10,
@@ -892,7 +924,7 @@
             if (!roomData || !roomData.currentQuestionId) return;
             const q = getQuestion(roomData.currentQuestionId);
             const isEstimate = q.type === 'estimate' || q.diff === 'mega';
-            const diff = DIFFICULTIES[roomData.currentDifficulty] || DIFFICULTIES.standard;
+            const diff = roomData.currentDifficulty === 'logic' ? LOGIC_DIFF : (DIFFICULTIES[roomData.currentDifficulty] || DIFFICULTIES.standard);
             const basePts = diff.pts;
             const players = JSON.parse(JSON.stringify(roomData.players || {}));
             const answers = JSON.parse(JSON.stringify(roomData.answers || {}));
@@ -1035,6 +1067,7 @@
             if (pIds.length === 0) return;
             await update(roomRef(roomCode), {
                 status: 'spin',
+                roundNumber: 1,
                 turnOrder: pIds,
                 currentTurnIndex: 0,
                 currentCategory: null,
@@ -1184,9 +1217,35 @@
                 await update(roomRef(roomCode), { status: 'finished' });
                 return;
             }
+            const nextRound = (roomData.roundNumber || 1) + 1;
             const nextIdx = ((roomData.currentTurnIndex || 0) + 1) % Math.max(1, (roomData.turnOrder || []).length);
+
+            // Optie B: Elke 5e ronde is automatisch een Logische Tussendoor-ronde (met alleen keuzeknoppen!)
+            if (nextRound % 5 === 0) {
+                const used = roomData.usedQuestionIds || [];
+                let candidates = LOGIC_QUESTIONS.filter(q => !used.includes(q.id));
+                if (candidates.length === 0) candidates = LOGIC_QUESTIONS;
+                const q = candidates[Math.floor(Math.random() * candidates.length)];
+                const readMs = (roomData.settings?.readTimeSec || 10) * 1000;
+
+                await update(roomRef(roomCode), {
+                    status: 'reading',
+                    roundNumber: nextRound,
+                    currentTurnIndex: nextIdx,
+                    currentCategory: 'logic',
+                    currentDifficulty: 'logic',
+                    currentQuestionId: q.id,
+                    usedQuestionIds: [...used, q.id],
+                    phaseEndsAt: Date.now() + readMs,
+                    answers: {},
+                    lastRoundResult: null
+                });
+                return;
+            }
+
             await update(roomRef(roomCode), {
                 status: 'spin',
+                roundNumber: nextRound,
                 currentTurnIndex: nextIdx,
                 currentCategory: null,
                 currentDifficulty: null,
@@ -1259,6 +1318,7 @@
             });
             await update(roomRef(roomCode), {
                 status: 'lobby',
+                roundNumber: 0,
                 players: resetPlayers,
                 currentTurnIndex: 0,
                 currentCategory: null,
@@ -1461,7 +1521,7 @@
             const turnPlayer = getCurrentTurnPlayer(roomData);
             const cat = roomData.currentCategory ? getCategory(roomData.currentCategory) : null;
             const q = roomData.currentQuestionId ? getQuestion(roomData.currentQuestionId) : null;
-            const diff = roomData.currentDifficulty ? DIFFICULTIES[roomData.currentDifficulty] : null;
+            const diff = roomData.currentDifficulty === 'logic' ? LOGIC_DIFF : (roomData.currentDifficulty ? DIFFICULTIES[roomData.currentDifficulty] : null);
             const answers = roomData.answers || {};
 
             const header = `
@@ -1566,8 +1626,15 @@
                     </div>
 
                     <!-- De Vraag -->
-                    <div class="w-full my-6 p-6 sm:p-8 rounded-3xl card-glass text-center shadow-2xl">
+                    <div class="w-full my-4 p-5 sm:p-7 rounded-3xl card-glass text-center shadow-2xl">
                         <h2 class="font-title text-2xl sm:text-4xl font-bold leading-snug text-white">${q?.q || ''}</h2>
+                        ${q?.type === 'sudoku' ? `
+                            <div class="grid grid-cols-4 gap-2 max-w-xs mx-auto mt-5 p-3 rounded-2xl bg-slate-950/80 border-2 border-teal-400">
+                                ${(q.grid || []).map(cell => `
+                                    <div class="aspect-square rounded-xl flex items-center justify-center font-title text-3xl font-bold ${cell === '?' ? 'bg-teal-500 text-slate-950 animate-pulse' : 'bg-slate-800 text-white border border-slate-700'}">${cell}</div>
+                                `).join('')}
+                            </div>
+                        ` : ''}
                     </div>
 
                     ${(q?.type === 'estimate' || q?.diff === 'mega') ? `
