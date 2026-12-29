@@ -1,0 +1,2017 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>De Palsterboebel Nieuwjaarsquiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top, #1e1b4b 0%, #0f172a 55%, #020617 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .font-title {
+            font-family: 'Fredoka', sans-serif;
+        }
+        .gold-gradient {
+            background: linear-gradient(135deg, #fde047 0%, #f59e0b 50%, #d97706 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .gold-btn {
+            background: linear-gradient(135deg, #facc15 0%, #eab308 50%, #ca8a04 100%);
+            box-shadow: 0 6px 0 #854d0e, 0 12px 24px rgba(234, 179, 8, 0.35);
+            transition: all 0.12s ease;
+        }
+        .gold-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #854d0e, 0 4px 12px rgba(234, 179, 8, 0.25);
+        }
+        .card-glass {
+            background: rgba(30, 41, 59, 0.72);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(250, 204, 21, 0.22);
+        }
+        #wheel-svg {
+            transition: transform 4s cubic-bezier(0.15, 0.85, 0.2, 1);
+            filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.55));
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -12px;
+            width: 10px;
+            height: 18px;
+            opacity: 0.9;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall linear forwards;
+        }
+        @keyframes confettiFall {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+        }
+        .pulse-glow {
+            animation: pulseGlow 1.8s infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 12px rgba(250, 204, 21, 0.35); }
+            50% { box-shadow: 0 0 28px rgba(250, 204, 21, 0.75); }
+        }
+        /* Zwevende emoji-reacties op het TV-scherm */
+        .floating-emoji {
+            position: fixed;
+            bottom: -40px;
+            font-size: 2.6rem;
+            pointer-events: none;
+            z-index: 55;
+            animation: floatUp 3.2s ease-out forwards;
+            filter: drop-shadow(0 4px 12px rgba(0,0,0,0.45));
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(0.8); opacity: 0; }
+            15% { opacity: 1; transform: translateY(-15vh) scale(1.15); }
+            100% { transform: translateY(-95vh) scale(1.3) rotate(12deg); opacity: 0; }
+        }
+        /* Rode hartslag-rand bij de laatste 3 seconden */
+        .heartbeat-danger {
+            box-shadow: inset 0 0 0 10px rgba(244, 63, 94, 0.85), inset 0 0 60px rgba(244, 63, 94, 0.55);
+            animation: dangerPulse 0.6s infinite alternate;
+        }
+        @keyframes dangerPulse {
+            from { box-shadow: inset 0 0 0 6px rgba(244, 63, 94, 0.65), inset 0 0 35px rgba(244, 63, 94, 0.35); }
+            to { box-shadow: inset 0 0 0 12px rgba(244, 63, 94, 0.95), inset 0 0 75px rgba(244, 63, 94, 0.75); }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-yellow-400 selection:text-slate-900">
+    <!-- Hoofdcontainer waar de app in wordt gerenderd -->
+    <div id="app" class="min-h-[100dvh] flex flex-col"></div>
+
+</head>
+<body class="antialiased selection:bg-yellow-400 selection:text-slate-900">
+    <!-- Hoofdcontainer waar de app in wordt gerenderd -->
+    <div id="app" class="min-h-screen flex flex-col"></div>
+
+    <!-- Meldingen (Toast) i.p.v. alert() -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-2xl bg-slate-900/95 border border-yellow-400/50 text-white font-semibold shadow-2xl flex items-center gap-2 transition-all"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getDatabase, ref, set, get, update, onValue, off } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+        // ==========================================
+        // 1. FIREBASE INITIALISATIE (REALTIME DATABASE, GEEN LOGIN)
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCFnoLLIHuA9y3WfcxV4BebksEu3qUHaaY",
+            authDomain: "palsterboebel-quiz.firebaseapp.com",
+            databaseURL: "https://palsterboebel-quiz-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "palsterboebel-quiz",
+            storageBucket: "palsterboebel-quiz.firebasestorage.app",
+            messagingSenderId: "405099980879",
+            appId: "1:405099980879:web:8a92bc89985ed52184223a"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Unieke speler-ID opslaan in browser (zonder Firebase Auth)
+        function getOrCreatePlayerId() {
+            let id = localStorage.getItem('palsterboebel_uid');
+            if (!id) {
+                id = 'p_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
+                localStorage.setItem('palsterboebel_uid', id);
+            }
+            return id;
+        }
+        const userId = getOrCreatePlayerId();
+
+        function roomRef(code) {
+            return ref(db, `rooms/${code.toUpperCase()}`);
+        }
+
+        // ==========================================
+        // 2. CATEGORIEËN & VRAGENDATABASE
+        // ==========================================
+        const CATEGORIES = [
+            { id: 'geo', name: 'Aardrijkskunde', color: '#3b82f6', icon: '🌍' },
+            { id: 'ent', name: 'Amusement', color: '#ec4899', icon: '🎬' },
+            { id: 'his', name: 'Geschiedenis', color: '#eab308', icon: '⏳' },
+            { id: 'art', name: 'Kunst & Literatuur', color: '#a855f7', icon: '🎨' },
+            { id: 'sci', name: 'Wetenschap', color: '#10b981', icon: '🔬' },
+            { id: 'spo', name: 'Sport & Spel', color: '#f97316', icon: '⚽' },
+            { id: 'y26', name: 'Jaar 2026', color: '#06b6d4', icon: '🎆' }
+        ];
+
+        const DIFFICULTIES = {
+            easy: { label: 'Makkelijk', pts: 1, color: 'bg-emerald-600 hover:bg-emerald-500 border-emerald-400' },
+            standard: { label: 'Standaard', pts: 3, color: 'bg-amber-600 hover:bg-amber-500 border-amber-400' },
+            hard: { label: 'Heel moeilijk', pts: 5, color: 'bg-rose-600 hover:bg-rose-500 border-rose-400' },
+            mega: { label: 'Kei-mega-moeilijk', pts: 8, color: 'bg-fuchsia-700 hover:bg-fuchsia-600 border-fuchsia-400' }
+        };
+
+        const QUESTIONS_DB = [
+            // Aardrijkskunde
+            { id: 'geo_e1', cat: 'geo', diff: 'easy', q: 'Wat is de hoofdstad van Frankrijk?', o: ['Lyon', 'Parijs', 'Marseille', 'Bordeaux'], a: 1 },
+            { id: 'geo_e2', cat: 'geo', diff: 'easy', q: 'Welke rivier stroomt door Londen?', o: ['Seine', 'Rijn', 'Theems', 'Donau'], a: 2 },
+            { id: 'geo_e3', cat: 'geo', diff: 'easy', q: 'Welk land heeft de vorm van een laars?', o: ['Spanje', 'Italië', 'Griekenland', 'Portugal'], a: 1 },
+            { id: 'geo_s1', cat: 'geo', diff: 'standard', q: 'In welk land ligt de stad Marrakech?', o: ['Tunesië', 'Egypte', 'Marokko', 'Algerije'], a: 2 },
+            { id: 'geo_s2', cat: 'geo', diff: 'standard', q: 'Wat is het kleinste land ter wereld?', o: ['Monaco', 'Vaticaanstad', 'San Marino', 'Malta'], a: 1 },
+            { id: 'geo_s3', cat: 'geo', diff: 'standard', q: 'Wat is de langste rivier van Europa?', o: ['Donau', 'Wolga', 'Rijn', 'Loire'], a: 1 },
+            { id: 'geo_h1', cat: 'geo', diff: 'hard', q: 'Wat is de hoofdstad van Kazachstan?', o: ['Almaty', 'Astana', 'Tasjkent', 'Bakoe'], a: 1 },
+            { id: 'geo_h2', cat: 'geo', diff: 'hard', q: 'Door hoeveel landen stroomt de rivier de Donau?', o: ['6', '8', '10', '12'], a: 2 },
+
+            // Amusement
+            { id: 'ent_e1', cat: 'ent', diff: 'easy', q: 'Welke tovenaar heeft een litteken in de vorm van een bliksemschicht?', o: ['Gandalf', 'Harry Potter', 'Merlijn', 'Dumbledore'], a: 1 },
+            { id: 'ent_e2', cat: 'ent', diff: 'easy', q: 'Van welke band is Freddie Mercury de legendarische zanger?', o: ['ABBA', 'Queen', 'The Beatles', 'U2'], a: 1 },
+            { id: 'ent_e3', cat: 'ent', diff: 'easy', q: 'Hoe heet de blauwe vis met geheugenverlies in Finding Nemo?', o: ['Dory', 'Nemo', 'Marlin', 'Bubbles'], a: 0 },
+            { id: 'ent_s1', cat: 'ent', diff: 'standard', q: 'In welk jaar kwam de eerste film van "The Matrix" uit?', o: ['1997', '1999', '2001', '2003'], a: 1 },
+            { id: 'ent_s2', cat: 'ent', diff: 'standard', q: 'Hoe heet de koffietent waar de vrienden in "Friends" altijd zitten?', o: ['Java Joe', 'Central Perk', 'Monk’s Cafe', 'Bean Scene'], a: 1 },
+            { id: 'ent_h1', cat: 'ent', diff: 'hard', q: 'Welke film won als eerste niet-Engelstalige film de Oscar voor Beste Film?', o: ['Roma', 'Parasite', 'La Vita è Bella', 'Amélie'], a: 1 },
+            { id: 'ent_h2', cat: 'ent', diff: 'hard', q: 'Wie componeerde de muziek voor de film "Interstellar"?', o: ['John Williams', 'Hans Zimmer', 'Ennio Morricone', 'Howard Shore'], a: 1 },
+
+            // Geschiedenis
+            { id: 'his_e1', cat: 'his', diff: 'easy', q: 'In welk jaar viel de Berlijnse Muur?', o: ['1985', '1989', '1991', '1994'], a: 1 },
+            { id: 'his_e2', cat: 'his', diff: 'easy', q: 'Welk schip zonk in 1912 na een botsing met een ijsberg?', o: ['Lusitania', 'Titanic', 'Olympic', 'Britannic'], a: 1 },
+            { id: 'his_s1', cat: 'his', diff: 'standard', q: 'Wie was de eerste mens die voet zette op de maan?', o: ['Buzz Aldrin', 'Neil Armstrong', 'Joeri Gagarin', 'Michael Collins'], a: 1 },
+            { id: 'his_s2', cat: 'his', diff: 'standard', q: 'In welke stad werd Napoleon Bonaparte definitief verslagen in 1815?', o: ['Austerlitz', 'Waterloo', 'Leipzig', 'Parijs'], a: 1 },
+            { id: 'his_h1', cat: 'his', diff: 'hard', q: 'In welk jaar werd de euro als chartaal geld (munten en biljetten) ingevoerd?', o: ['1999', '2000', '2002', '2004'], a: 2 },
+            { id: 'his_h2', cat: 'his', diff: 'hard', q: 'Welke Romeinse keizer liet het Colosseum in Rome bouwen?', o: ['Nero', 'Vespasianus', 'Julius Caesar', 'Augustus'], a: 1 },
+
+            // Kunst & Literatuur
+            { id: 'art_e1', cat: 'art', diff: 'easy', q: 'Wie schilderde de Mona Lisa?', o: ['Vincent van Gogh', 'Leonardo da Vinci', 'Rembrandt', 'Picasso'], a: 1 },
+            { id: 'art_e2', cat: 'art', diff: 'easy', q: 'Hoe heet de auteur van de boeken over Jip en Janneke?', o: ['Roald Dahl', 'Annie M.G. Schmidt', 'Astrid Lindgren', 'Carry Slee'], a: 1 },
+            { id: 'art_s1', cat: 'art', diff: 'standard', q: 'In welk museum hangt "De Nachtwacht" van Rembrandt?', o: ['Louvre', 'Rijksmuseum', 'Van Gogh Museum', 'Prado'], a: 1 },
+            { id: 'art_s2', cat: 'art', diff: 'standard', q: 'Welke Nederlandse schilder sneed een stuk van zijn eigen oor af?', o: ['Mondriaan', 'Vermeer', 'Vincent van Gogh', 'Frans Hals'], a: 2 },
+            { id: 'art_h1', cat: 'art', diff: 'hard', q: 'Wie schreef het klassieke boek "1984"?', o: ['Aldous Huxley', 'George Orwell', 'Ray Bradbury', 'F. Scott Fitzgerald'], a: 1 },
+            { id: 'art_h2', cat: 'art', diff: 'hard', q: 'Uit welk land komt de beroemde schilder Edvard Munch ("De Schreeuw")?', o: ['Zweden', 'Denemarken', 'Noorwegen', 'Finland'], a: 2 },
+
+            // Wetenschap
+            { id: 'sci_e1', cat: 'sci', diff: 'easy', q: 'Wat is de scheikundige formule van water?', o: ['CO2', 'H2O', 'O2', 'NaCl'], a: 1 },
+            { id: 'sci_e2', cat: 'sci', diff: 'easy', q: 'Welke planeet staat bekend als de Rode Planeet?', o: ['Venus', 'Mars', 'Jupiter', 'Saturnus'], a: 1 },
+            { id: 'sci_s1', cat: 'sci', diff: 'standard', q: 'Hoeveel botten heeft een volwassen menselijk lichaam ongeveer?', o: ['156', '206', '256', '306'], a: 1 },
+            { id: 'sci_s2', cat: 'sci', diff: 'standard', q: 'Welk gas maakt het grootste deel uit van de aardse atmosfeer?', o: ['Zuurstof', 'Stikstof', 'Koolstofdioxide', 'Argon'], a: 1 },
+            { id: 'sci_h1', cat: 'sci', diff: 'hard', q: 'Wat is het chemische symbool voor het element Goud?', o: ['Ag', 'Gd', 'Au', 'Fe'], a: 2 },
+            { id: 'sci_h2', cat: 'sci', diff: 'hard', q: 'Wat is de eenheid van elektrische weerstand?', o: ['Volt', 'Ampère', 'Ohm', 'Watt'], a: 2 },
+
+            // Sport & Spel
+            { id: 'spo_e1', cat: 'spo', diff: 'easy', q: 'Met hoeveel spelers per team staat een voetbalploeg normaal op het veld?', o: ['9', '10', '11', '12'], a: 2 },
+            { id: 'spo_e2', cat: 'spo', diff: 'easy', q: 'Om de hoeveel jaar worden de Olympische Zomerspelen gehouden?', o: ['2 jaar', '3 jaar', '4 jaar', '5 jaar'], a: 2 },
+            { id: 'spo_s1', cat: 'spo', diff: 'standard', q: 'Welke kleur trui draagt de leider van het algemeen klassement in de Tour de France?', o: ['Groen', 'Geel', 'Bolletjes', 'Wit'], a: 1 },
+            { id: 'spo_s2', cat: 'spo', diff: 'standard', q: 'Hoeveel punten is een "bulls-eye" (de rode stip in het midden) waard bij darts?', o: ['25', '50', '75', '100'], a: 1 },
+            { id: 'spo_h1', cat: 'spo', diff: 'hard', q: 'Hoe hoog hangt een officiële basketbalring boven de vloer?', o: ['2,85 m', '3,05 m', '3,25 m', '3,45 m'], a: 1 },
+            { id: 'spo_h2', cat: 'spo', diff: 'hard', q: 'Welk land won het allereerste WK voetbal in 1930?', o: ['Brazilië', 'Italië', 'Uruguay', 'Argentinië'], a: 2 },
+
+            // Jaar 2026
+            { id: 'y26_e1', cat: 'y26', diff: 'easy', q: 'In welk land vonden de Olympische Winterspelen van 2026 plaats?', o: ['Frankrijk', 'Italië', 'Oostenrijk', 'Zwitserland'], a: 1 },
+            { id: 'y26_e2', cat: 'y26', diff: 'easy', q: 'Hoeveel landen organiseerden samen het WK voetbal 2026?', o: ['1', '2', '3', '4'], a: 2 },
+            { id: 'y26_s1', cat: 'y26', diff: 'standard', q: 'Welke twee Italiaanse steden gaven hun naam aan de Olympische Winterspelen van 2026?', o: ['Rome & Napels', 'Milaan & Cortina d’Ampezzo', 'Turijn & Venetië', 'Verona & Bolzano'], a: 1 },
+            { id: 'y26_s2', cat: 'y26', diff: 'standard', q: 'Welke drie landen organiseerden samen het WK voetbal in 2026?', o: ['VS, Canada en Mexico', 'Spanje, Portugal en Marokko', 'Duitsland, België en Nederland', 'Brazilië, Argentinië en Chili'], a: 0 },
+            { id: 'y26_h1', cat: 'y26', diff: 'hard', q: 'In welk stadion werd de finale van het WK voetbal 2026 gespeeld?', o: ['Estadio Azteca', 'MetLife Stadium (New York/NJ)', 'SoFi Stadium (LA)', 'AT&T Stadium (Dallas)'], a: 1 },
+            { id: 'y26_h2', cat: 'y26', diff: 'hard', q: 'Welk jubileum (aantal jaar) vierde het Eurovisiesongfestival in 2026?', o: ['60 jaar', '65 jaar', '70 jaar', '75 jaar'], a: 2 },
+
+            // === EXTRA UITBREIDING (+105 NIEUWE VRAGEN) ===
+
+            // Aardrijkskunde - Extra (5 easy, 5 standard, 5 hard)
+            { id: 'geo_e4', cat: 'geo', diff: 'easy', q: 'Wat is de hoofdstad van Spanje?', o: ['Barcelona', 'Madrid', 'Sevilla', 'Valencia'], a: 1 },
+            { id: 'geo_e5', cat: 'geo', diff: 'easy', q: 'Welk continent ligt het verst naar het zuiden?', o: ['Afrika', 'Australië', 'Antarctica', 'Zuid-Amerika'], a: 2 },
+            { id: 'geo_e6', cat: 'geo', diff: 'easy', q: 'In welk land staan de piramides van Gizeh?', o: ['Griekenland', 'Egypte', 'Mexico', 'Turkije'], a: 1 },
+            { id: 'geo_e7', cat: 'geo', diff: 'easy', q: 'Wat is de hoofdstad van Duitsland?', o: ['München', 'Hamburg', 'Berlijn', 'Keulen'], a: 2 },
+            { id: 'geo_e8', cat: 'geo', diff: 'easy', q: 'Welke oceaan ligt tussen Europa en Amerika?', o: ['Stille Oceaan', 'Indische Oceaan', 'Atlantische Oceaan', 'Noordelijke IJszee'], a: 2 },
+            { id: 'geo_s4', cat: 'geo', diff: 'standard', q: 'Wat is de hoofdstad van Australië?', o: ['Sydney', 'Melbourne', 'Canberra', 'Perth'], a: 2 },
+            { id: 'geo_s5', cat: 'geo', diff: 'standard', q: 'In welk land ligt de beroemde Inca-stad Machu Picchu?', o: ['Chili', 'Peru', 'Bolivia', 'Ecuador'], a: 1 },
+            { id: 'geo_s6', cat: 'geo', diff: 'standard', q: 'Welk gebergte vormt de natuurlijke grens tussen Frankrijk en Spanje?', o: ['Alpen', 'Pyreneeën', 'Apennijnen', 'Karpaten'], a: 1 },
+            { id: 'geo_s7', cat: 'geo', diff: 'standard', q: 'Wat is de hoofdstad van Canada?', o: ['Toronto', 'Vancouver', 'Ottawa', 'Montréal'], a: 2 },
+            { id: 'geo_s8', cat: 'geo', diff: 'standard', q: 'Welk land heeft de meeste inwoners van Zuid-Amerika?', o: ['Argentinië', 'Colombia', 'Brazilië', 'Peru'], a: 2 },
+            { id: 'geo_h3', cat: 'geo', diff: 'hard', q: 'Wat is de hoofdstad van Nieuw-Zeeland?', o: ['Auckland', 'Wellington', 'Christchurch', 'Hamilton'], a: 1 },
+            { id: 'geo_h4', cat: 'geo', diff: 'hard', q: 'Welke zeestraat scheidt Spanje van Marokko?', o: ['Bosporus', 'Straat van Gibraltar', 'Straat van Dover', 'Straat van Hormuz'], a: 1 },
+            { id: 'geo_h5', cat: 'geo', diff: 'hard', q: 'Wat is het diepste meer ter wereld?', o: ['Tanganyikameer', 'Baikalmeer', 'Bovenmeer', 'Victoriameer'], a: 1 },
+            { id: 'geo_h6', cat: 'geo', diff: 'hard', q: 'Welk land heette vroeger Ceylon?', o: ['Thailand', 'Sri Lanka', 'Myanmar', 'Bangladesh'], a: 1 },
+            { id: 'geo_h7', cat: 'geo', diff: 'hard', q: 'Wat is de hoofdstad van IJsland?', o: ['Oslo', 'Reykjavik', 'Helsinki', 'Tórshavn'], a: 1 },
+
+            // Amusement - Extra (5 easy, 5 standard, 5 hard)
+            { id: 'ent_e4', cat: 'ent', diff: 'easy', q: 'Wie is de bekendste muis van Walt Disney?', o: ['Jerry', 'Mickey Mouse', 'Speedy Gonzales', 'Stuart Little'], a: 1 },
+            { id: 'ent_e5', cat: 'ent', diff: 'easy', q: 'Welke superheld slingert aan spinnenwebben tussen wolkenkrabbers?', o: ['Batman', 'Spider-Man', 'Superman', 'Iron Man'], a: 1 },
+            { id: 'ent_e6', cat: 'ent', diff: 'easy', q: 'Uit welk land komt de popgroep ABBA?', o: ['Noorwegen', 'Zweden', 'Denemarken', 'Finland'], a: 1 },
+            { id: 'ent_e7', cat: 'ent', diff: 'easy', q: 'Hoe heet de sneeuwpop in de Disneyfilm "Frozen"?', o: ['Sven', 'Olaf', 'Kristoff', 'Hans'], a: 1 },
+            { id: 'ent_e8', cat: 'ent', diff: 'easy', q: 'Welke bekende geheim agent heeft het codenummer 007?', o: ['Jason Bourne', 'Ethan Hunt', 'James Bond', 'Jack Ryan'], a: 2 },
+            { id: 'ent_s3', cat: 'ent', diff: 'standard', q: 'Welke regisseur maakte de films "Jurassic Park" en "E.T."?', o: ['James Cameron', 'Steven Spielberg', 'Christopher Nolan', 'George Lucas'], a: 1 },
+            { id: 'ent_s4', cat: 'ent', diff: 'standard', q: 'Hoe heet het fictieve koninkrijk in de serie "Game of Thrones"?', o: ['Midden-Aarde', 'Narnia', 'Westeros', 'Azeroth'], a: 2 },
+            { id: 'ent_s5', cat: 'ent', diff: 'standard', q: 'Welke zangeres brak in 2023-2024 alle records met haar "Eras Tour"?', o: ['Beyoncé', 'Taylor Swift', 'Adele', 'Dua Lipa'], a: 1 },
+            { id: 'ent_s6', cat: 'ent', diff: 'standard', q: 'In welke Belgische stad speelt de politiereeks "Flikken" zich af?', o: ['Antwerpen', 'Brussel', 'Gent', 'Brugge'], a: 2 },
+            { id: 'ent_s7', cat: 'ent', diff: 'standard', q: 'Hoe heet de band achter de wereldhit "Smells Like Teen Spirit"?', o: ['Pearl Jam', 'Nirvana', 'Green Day', 'Red Hot Chili Peppers'], a: 1 },
+            { id: 'ent_h3', cat: 'ent', diff: 'hard', q: 'Welke film won de allereerste Oscar voor Beste Animatiefilm in 2002?', o: ['Monsters, Inc.', 'Shrek', 'Ice Age', 'Toy Story'], a: 1 },
+            { id: 'ent_h4', cat: 'ent', diff: 'hard', q: 'Wie speelde de rol van Walter White in de serie "Breaking Bad"?', o: ['Aaron Paul', 'Bryan Cranston', 'Bob Odenkirk', 'Jon Hamm'], a: 1 },
+            { id: 'ent_h5', cat: 'ent', diff: 'hard', q: 'Uit welk jaar komt het album "Thriller" van Michael Jackson?', o: ['1979', '1982', '1985', '1987'], a: 1 },
+            { id: 'ent_h6', cat: 'ent', diff: 'hard', q: 'Welke Belgische filmregisseur won met "Close" (2022) de Grand Prix in Cannes?', o: ['Michaël Roskam', 'Lukas Dhont', 'Felix van Groeningen', 'Jaco Van Dormael'], a: 1 },
+            { id: 'ent_h7', cat: 'ent', diff: 'hard', q: 'Hoe heet de eerste Nederlandse/Belgische speelfilm die de Oscar voor Beste Buitenlandse Film won? (1986)', o: ['Karakter', 'De Aanslag', 'Antonia', 'Turks Fruit'], a: 1 },
+
+            // Geschiedenis - Extra (5 easy, 5 standard, 5 hard)
+            { id: 'his_e3', cat: 'his', diff: 'easy', q: 'Wie ontdekte in 1492 Amerika voor Europa?', o: ['Vasco da Gama', 'Christoffel Columbus', 'Magellaan', 'James Cook'], a: 1 },
+            { id: 'his_e4', cat: 'his', diff: 'easy', q: 'In welk jaar eindigde de Tweede Wereldoorlog?', o: ['1943', '1945', '1947', '1950'], a: 1 },
+            { id: 'his_e5', cat: 'his', diff: 'easy', q: 'Welk volk bouwde de piramides in Egypte?', o: ['De Romeinen', 'De Grieken', 'De oude Egyptenaren', 'De Vikingen'], a: 2 },
+            { id: 'his_e6', cat: 'his', diff: 'easy', q: 'Wie werd in 1831 de eerste koning der Belgen?', o: ['Leopold II', 'Leopold I', 'Albert I', 'Boudewijn'], a: 1 },
+            { id: 'his_e7', cat: 'his', diff: 'easy', q: 'In welke eeuw vond de Middeleeuwse tijd vooral plaats?', o: ['2e - 4e eeuw', '5e - 15e eeuw', '16e - 18e eeuw', '19e eeuw'], a: 1 },
+            { id: 'his_s3', cat: 'his', diff: 'standard', q: 'In welk jaar riep België zijn onafhankelijkheid uit?', o: ['1815', '1830', '1848', '1865'], a: 1 },
+            { id: 'his_s4', cat: 'his', diff: 'standard', q: 'Wie was de Zuid-Afrikaanse leider die 27 jaar gevangen zat en later president werd?', o: ['Desmond Tutu', 'Nelson Mandela', 'F.W. de Klerk', 'Jacob Zuma'], a: 1 },
+            { id: 'his_s5', cat: 'his', diff: 'standard', q: 'Welke stad werd in het jaar 79 na Christus bedolven onder de as van de Vesuvius?', o: ['Napels', 'Rome', 'Pompeï', 'Milaan'], a: 2 },
+            { id: 'his_s6', cat: 'his', diff: 'standard', q: 'In welk jaar begon de Franse Revolutie?', o: ['1776', '1789', '1799', '1815'], a: 1 },
+            { id: 'his_s7', cat: 'his', diff: 'standard', q: 'Wie gaf de beroemde speech "I Have a Dream" in 1963?', o: ['Malcolm X', 'Martin Luther King Jr.', 'John F. Kennedy', 'Barack Obama'], a: 1 },
+            { id: 'his_h3', cat: 'his', diff: 'hard', q: 'In welk jaar vond de Guldensporenslag bij Kortrijk plaats?', o: ['1202', '1302', '1402', '1502'], a: 1 },
+            { id: 'his_h4', cat: 'his', diff: 'hard', q: 'Welk verdrag maakte in 1919 officieel een einde aan de Eerste Wereldoorlog?', o: ['Verdrag van Wenen', 'Verdrag van Versailles', 'Verdrag van Tordesillas', 'Vrede van Münster'], a: 1 },
+            { id: 'his_h5', cat: 'his', diff: 'hard', q: 'Hoe heette de allereerste mens in de ruimte (1961)?', o: ['Neil Armstrong', 'Joeri Gagarin', 'Alan Shepard', 'John Glenn'], a: 1 },
+            { id: 'his_h6', cat: 'his', diff: 'hard', q: 'In welk jaar ging de kernramp van Tsjernobyl door?', o: ['1984', '1986', '1988', '1990'], a: 1 },
+            { id: 'his_h7', cat: 'his', diff: 'hard', q: 'Welke Vlaamse cartograaf uit de 16e eeuw is beroemd om zijn wereldkaartprojectie?', o: ['Andreas Vesalius', 'Gerardus Mercator', 'Simon Stevin', 'Abraham Ortelius'], a: 1 },
+
+            // Kunst & Literatuur - Extra (5 easy, 5 standard, 5 hard)
+            { id: 'art_e3', cat: 'art', diff: 'easy', q: 'Wie schreef het sprookje "De Kleine Zeemeermin"?', o: ['Gebroeders Grimm', 'Hans Christian Andersen', 'Charles Perrault', 'Roald Dahl'], a: 1 },
+            { id: 'art_e4', cat: 'art', diff: 'easy', q: 'Welke beroemde schilder schilderde "De Zonnebloemen"?', o: ['Claude Monet', 'Vincent van Gogh', 'Pablo Picasso', 'Salvador Dalí'], a: 1 },
+            { id: 'art_e5', cat: 'art', diff: 'easy', q: 'Hoe heet de beroemde Belgische stripreporter met de witte hond Bobbie?', o: ['Suske', 'Kuifje', 'Robbedoes', 'Jommeke'], a: 1 },
+            { id: 'art_e6', cat: 'art', diff: 'easy', q: 'Wie schreef het kinderboek "Sjakie en de Chocoladefabriek"?', o: ['J.K. Rowling', 'Roald Dahl', 'Paul van Loon', 'Marc de Bel'], a: 1 },
+            { id: 'art_e7', cat: 'art', diff: 'easy', q: 'Welke kleur is het plafond van de Sixtijnse Kapel vooral beroemd om (door Michelangelo)?', o: ['Beeldhouwwerken', 'Fresco’s (schilderingen)', 'Mozaïeken', 'Glas-in-lood'], a: 1 },
+            { id: 'art_s3', cat: 'art', diff: 'standard', q: 'Wie is de auteur van de beroemde trilogie "In de Ban van de Ring"?', o: ['C.S. Lewis', 'J.R.R. Tolkien', 'George R.R. Martin', 'Terry Pratchett'], a: 1 },
+            { id: 'art_s4', cat: 'art', diff: 'standard', q: 'Van welke Belgische surrealistische schilder is het werk "Ceci n’est pas une pipe"?', o: ['James Ensor', 'René Magritte', 'Paul Delvaux', 'Peter Paul Rubens'], a: 1 },
+            { id: 'art_s5', cat: 'art', diff: 'standard', q: 'Wie schilderde het wereldberoemde werk "Meisje met de parel"?', o: ['Rembrandt', 'Johannes Vermeer', 'Jan Steen', 'Frans Hals'], a: 1 },
+            { id: 'art_s6', cat: 'art', diff: 'standard', q: 'Wie schreef het beroemde toneelstuk "Romeo en Julia"?', o: ['Molière', 'William Shakespeare', 'Goethe', 'Charles Dickens'], a: 1 },
+            { id: 'art_s7', cat: 'art', diff: 'standard', q: 'In welke stad vind je het beroemde Guggenheim Museum ontworpen door Frank Gehry?', o: ['Madrid', 'Bilbao', 'Barcelona', 'Lissabon'], a: 1 },
+            { id: 'art_h3', cat: 'art', diff: 'hard', q: 'Wie schreef het meesterwerk "Honderd jaar eenzaamheid"?', o: ['Isabel Allende', 'Gabriel García Márquez', 'Mario Vargas Llosa', 'Jorge Luis Borges'], a: 1 },
+            { id: 'art_h4', cat: 'art', diff: 'hard', q: 'Welke Spaanse kunstenaar schilderde het enorme anti-oorlogsschilderij "Guernica"?', o: ['Salvador Dalí', 'Pablo Picasso', 'Joan Miró', 'Francisco Goya'], a: 1 },
+            { id: 'art_h5', cat: 'art', diff: 'hard', q: 'Wie schreef de Vlaamse klassieker "Het verdriet van België"?', o: ['Louis Paul Boon', 'Hugo Claus', 'Willem Elsschot', 'Tom Lanoye'], a: 1 },
+            { id: 'art_h6', cat: 'art', diff: 'hard', q: 'Welke schilder is de geestelijke vader van het wereldberoemde schilderij "Het Lam Gods" (met zijn broer Hubert)?', o: ['Pieter Bruegel', 'Jan van Eyck', 'Rogier van der Weyden', 'Hans Memling'], a: 1 },
+            { id: 'art_h7', cat: 'art', diff: 'hard', q: 'Wie componeerde de beroemde vier vioolconcerten "De Vier Jaargetijden"?', o: ['Johann Sebastian Bach', 'Antonio Vivaldi', 'Wolfgang Amadeus Mozart', 'Ludwig van Beethoven'], a: 1 },
+
+            // Wetenschap - Extra (5 easy, 5 standard, 5 hard)
+            { id: 'sci_e3', cat: 'sci', diff: 'easy', q: 'Hoeveel planeten telt ons zonnestelsel (sinds Pluto geen planeet meer is)?', o: ['7', '8', '9', '10'], a: 1 },
+            { id: 'sci_e4', cat: 'sci', diff: 'easy', q: 'Welk orgaan pompt het bloed door het menselijk lichaam?', o: ['De lever', 'Het hart', 'De longen', 'De nieren'], a: 1 },
+            { id: 'sci_e5', cat: 'sci', diff: 'easy', q: 'Bij welke temperatuur kookt water (op zeeniveau)?', o: ['90 °C', '100 °C', '110 °C', '120 °C'], a: 1 },
+            { id: 'sci_e6', cat: 'sci', diff: 'easy', q: 'Wat is het grootste zoogdier op aarde?', o: ['Afrikaanse olifant', 'Blauwe vinvis', 'Giraf', 'Witte haai'], a: 1 },
+            { id: 'sci_e7', cat: 'sci', diff: 'easy', q: 'Welk gas ademen planten vooral in voor fotosynthese?', o: ['Zuurstof', 'Koolstofdioxide (CO2)', 'Stikstof', 'Helium'], a: 1 },
+            { id: 'sci_s3', cat: 'sci', diff: 'standard', q: 'Wat is de snelheid van het licht in vacuüm (afgerond)?', o: ['100.000 km/s', '300.000 km/s', '500.000 km/s', '1.000.000 km/s'], a: 1 },
+            { id: 'sci_s4', cat: 'sci', diff: 'standard', q: 'Welke wetenschapper ontwikkelde de algemene relativiteitstheorie?', o: ['Isaac Newton', 'Albert Einstein', 'Nikola Tesla', 'Stephen Hawking'], a: 1 },
+            { id: 'sci_s5', cat: 'sci', diff: 'standard', q: 'Wat is de hardste natuurlijke stof op aarde?', o: ['Kwarts', 'Diamant', 'Graniet', 'Titanium'], a: 1 },
+            { id: 'sci_s6', cat: 'sci', diff: 'standard', q: 'Hoe heet de schaal waarmee de kracht van een aardbeving vaak wordt uitgedrukt?', o: ['Schaal van Beaufort', 'Schaal van Richter', 'Schaal van Celsius', 'Schaal van Mohs'], a: 1 },
+            { id: 'sci_s7', cat: 'sci', diff: 'standard', q: 'Welke planeet staat het dichtst bij de zon?', o: ['Venus', 'Mercurius', 'Mars', 'Aarde'], a: 1 },
+            { id: 'sci_h3', cat: 'sci', diff: 'hard', q: 'Welk metaal is bij kamertemperatuur vloeibaar?', o: ['Gallium', 'Kwik', 'Lood', 'Tin'], a: 1 },
+            { id: 'sci_h4', cat: 'sci', diff: 'hard', q: 'Wat is het scheikundige symbool voor het element Zilver?', o: ['Si', 'Ag', 'Au', 'Zn'], a: 1 },
+            { id: 'sci_h5', cat: 'sci', diff: 'hard', q: 'Wie ontdekte in 1928 per toeval penicilline?', o: ['Louis Pasteur', 'Alexander Fleming', 'Marie Curie', 'Robert Koch'], a: 1 },
+            { id: 'sci_h6', cat: 'sci', diff: 'hard', q: 'Hoeveel chromosomen heeft een gezonde menselijke cel normaal gesproken?', o: ['23', '46', '48', '52'], a: 1 },
+            { id: 'sci_h7', cat: 'sci', diff: 'hard', q: 'Wat is het meest voorkomende element in het universum?', o: ['Helium', 'Waterstof', 'Zuurstof', 'Koolstof'], a: 1 },
+
+            // Sport & Spel - Extra (5 easy, 5 standard, 5 hard)
+            { id: 'spo_e3', cat: 'spo', diff: 'easy', q: 'Hoeveel pionnen heeft elke speler bij het begin van een schaakspel?', o: ['6', '8', '10', '12'], a: 1 },
+            { id: 'spo_e4', cat: 'spo', diff: 'easy', q: 'Bij welke sport gebruik je een "puck"?', o: ['Veldhockey', 'IJshockey', 'Lacrosse', 'Curling'], a: 1 },
+            { id: 'spo_e5', cat: 'spo', diff: 'easy', q: 'Hoeveel ringen telt het logo van de Olympische Spelen?', o: ['4', '5', '6', '7'], a: 1 },
+            { id: 'spo_e6', cat: 'spo', diff: 'easy', q: 'Wat is de maximumscore die je met één worp bij bowling kunt gooien (in één frame)?', o: ['10', '12', '20', '30'], a: 0 },
+            { id: 'spo_e7', cat: 'spo', diff: 'easy', q: 'In welke sport werd Eddy Merckx wereldberoemd?', o: ['Tennis', 'Wielrennen', 'Voetbal', 'Atletiek'], a: 1 },
+            { id: 'spo_s3', cat: 'spo', diff: 'standard', q: 'Hoe lang is een officiële marathon (afgerond)?', o: ['40,1 km', '42,2 km', '44,5 km', '45,0 km'], a: 1 },
+            { id: 'spo_s4', cat: 'spo', diff: 'standard', q: 'Op welk ondergrond wordt het grandslamtoernooi Roland Garros gespeeld?', o: ['Gras', 'Gravel', 'Hardcourt', 'Tapijt'], a: 1 },
+            { id: 'spo_s5', cat: 'spo', diff: 'standard', q: 'Hoe heet de bijnaam van het nationale voetbalelftal van België?', o: ['Oranje', 'Rode Duivels', 'De Leeuwen', 'De Zwarte Adelaars'], a: 1 },
+            { id: 'spo_s6', cat: 'spo', diff: 'standard', q: 'Hoeveel ogen zitten er in totaal op een gewone zeszijdige dobbelsteen?', o: ['18', '21', '24', '27'], a: 1 },
+            { id: 'spo_s7', cat: 'spo', diff: 'standard', q: 'Welke wielrenner wordt ook wel "De Kannibaal" genoemd?', o: ['Bernard Hinault', 'Eddy Merckx', 'Lance Armstrong', 'Tadej Pogačar'], a: 1 },
+            { id: 'spo_h3', cat: 'spo', diff: 'hard', q: 'In welk jaar won België de gouden medaille op de Olympische Spelen in het veldhockey (mannen)?', o: ['2016', '2021 (Tokio 2020)', '2024', '2012'], a: 1 },
+            { id: 'spo_h4', cat: 'spo', diff: 'hard', q: 'Hoeveel velden telt een standaard schaakbord?', o: ['48', '64', '81', '100'], a: 1 },
+            { id: 'spo_h5', cat: 'spo', diff: 'hard', q: 'Welk land won de meeste keren het WK voetbal voor mannen?', o: ['Duitsland', 'Brazilië', 'Italië', 'Argentinië'], a: 1 },
+            { id: 'spo_h6', cat: 'spo', diff: 'hard', q: 'Wat is de maximale score (een "perfect game") bij bowling?', o: ['200', '300', '350', '400'], a: 1 },
+            { id: 'spo_h7', cat: 'spo', diff: 'hard', q: 'Welke tennister won in het Open Tijdperk de meeste Grand Slam-enkelspeltitels bij de vrouwen?', o: ['Steffi Graf', 'Serena Williams', 'Martina Navratilova', 'Chris Evert'], a: 1 },
+
+            // Jaar 2026 - Extra (5 easy, 5 standard, 5 hard)
+            { id: 'y26_e3', cat: 'y26', diff: 'easy', q: 'Hoeveel dagen telde het jaar 2026?', o: ['364', '365', '366', '360'], a: 1 },
+            { id: 'y26_e4', cat: 'y26', diff: 'easy', q: 'Was 2026 een schrikkeljaar?', o: ['Ja', 'Nee', 'Alleen in België', 'Halve schrikkeldag'], a: 1 },
+            { id: 'y26_e5', cat: 'y26', diff: 'easy', q: 'Welk dier stond centraal in het Chinese Nieuwjaar dat in februari 2026 begon?', o: ['Draak', 'Paard', 'Slang', 'Geit'], a: 1 },
+            { id: 'y26_e6', cat: 'y26', diff: 'easy', q: 'Welk groot zomerse voetbaltoernooi werd in juni en juli 2026 gespeeld?', o: ['EK voetbal', 'WK voetbal', 'Copa América', 'Afrika Cup'], a: 1 },
+            { id: 'y26_e7', cat: 'y26', diff: 'easy', q: 'In welk seizoen vonden de Olympische Winterspelen van Milaan-Cortina 2026 plaats?', o: ['Zomer', 'Winter', 'Herfst', 'Lente'], a: 1 },
+            { id: 'y26_s3', cat: 'y26', diff: 'standard', q: 'Hoeveel landen mochten er in 2026 voor het eerst meedoen aan het WK voetbal?', o: ['32', '48', '40', '64'], a: 1 },
+            { id: 'y26_s4', cat: 'y26', diff: 'standard', q: 'In welke maand van 2026 begon het WK voetbal in de VS, Canada en Mexico?', o: ['Mei', 'Juni', 'Juli', 'Augustus'], a: 1 },
+            { id: 'y26_s5', cat: 'y26', diff: 'standard', q: 'Welke Amerikaanse staat/regio kreeg in 2026 de finale van het WK voetbal toegewezen (MetLife Stadium)?', o: ['Californië', 'New York / New Jersey', 'Texas', 'Florida'], a: 1 },
+            { id: 'y26_s6', cat: 'y26', diff: 'standard', q: 'Hoe heet de grote Europese cultuurhoofdstad die samen met Oulu (Finland) in 2026 die titel droeg?', o: ['Brugge', 'Trenčín (Slowakije)', 'Gent', 'Leuven'], a: 1 },
+            { id: 'y26_s7', cat: 'y26', diff: 'standard', q: 'Welke wielerronde startte in 2026 voor het eerst in Barcelona?', o: ['Giro d’Italia', 'Tour de France', 'Vuelta a España', 'Ronde van Vlaanderen'], a: 1 },
+            { id: 'y26_h3', cat: 'y26', diff: 'hard', q: 'Hoeveel jaar bestond de Verenigde Staten van Amerika (Onafhankelijkheidsverklaring) in 2026?', o: ['225 jaar', '250 jaar', '240 jaar', '260 jaar'], a: 1 },
+            { id: 'y26_h4', cat: 'y26', diff: 'hard', q: 'Op welke datum in augustus 2026 was er een totale zonsverduistering zichtbaar in delen van Spanje en IJsland?', o: ['2 augustus', '12 augustus', '22 augustus', '30 augustus'], a: 1 },
+            { id: 'y26_h5', cat: 'y26', diff: 'hard', q: 'Welke bekende architectuurkathedraal in Barcelona had 2026 als groot symbolisch jubileumjaar (100 jaar na de dood van Antoni Gaudí)?', o: ['Catedral de Barcelona', 'Sagrada Família', 'Park Güell', 'Casa Batlló'], a: 1 },
+            { id: 'y26_h6', cat: 'y26', diff: 'hard', q: 'Hoe heette de beroemde ruimtevaartmissie van NASA die gepland stond om in 2026 astronauten rond de maan te laten vliegen?', o: ['Apollo 18', 'Artemis II', 'Orion I', 'Voyager 3'], a: 1 },
+            { id: 'y26_h7', cat: 'y26', diff: 'hard', q: 'In welk stadion in Mexico (beroemd van 1970 en 1986) werd de openingsmatch van het WK 2026 gespeeld?', o: ['Estadio Jalisco', 'Estadio Azteca', 'Estadio BBVA', 'Estadio Akron'], a: 1 },
+
+            // === KEI-MEGA-MOEILIJK (SCHATTINGSVRAGEN: 21 NIEUWE VRAGEN) ===
+            // Aardrijkskunde
+            { id: 'geo_m1', cat: 'geo', diff: 'mega', type: 'estimate', q: 'Hoeveel kilometer is de kustlijn van België ongeveer lang (in km)?', a: 67, unit: 'km' },
+            { id: 'geo_m2', cat: 'geo', diff: 'mega', type: 'estimate', q: 'Hoe hoog is de Mount Everest precies in meters?', a: 8849, unit: 'm' },
+            { id: 'geo_m3', cat: 'geo', diff: 'mega', type: 'estimate', q: 'Hoeveel landen telt de wereld officieel (VN-lidstaten)?', a: 193, unit: 'landen' },
+            // Amusement
+            { id: 'ent_m1', cat: 'ent', diff: 'mega', type: 'estimate', q: 'Hoeveel minuten duurt de langste "The Lord of the Rings"-bioscoopfilm (Return of the King)?', a: 201, unit: 'min' },
+            { id: 'ent_m2', cat: 'ent', diff: 'mega', type: 'estimate', q: 'Hoeveel afleveringen zijn er in totaal gemaakt van de hitserie "Friends"?', a: 236, unit: 'afl.' },
+            { id: 'ent_m3', cat: 'ent', diff: 'mega', type: 'estimate', q: 'In welk jaar werd het allereerste Eurovisiesongfestival georganiseerd?', a: 1956, unit: '' },
+            // Geschiedenis
+            { id: 'his_m1', cat: 'his', diff: 'mega', type: 'estimate', q: 'Hoe oud werd Julius Caesar precies toen hij werd vermoord?', a: 55, unit: 'jaar' },
+            { id: 'his_m2', cat: 'his', diff: 'mega', type: 'estimate', q: 'Hoeveel jaar duurde de Tachtigjarige Oorlog (ja, echt)?', a: 80, unit: 'jaar' },
+            { id: 'his_m3', cat: 'his', diff: 'mega', type: 'estimate', q: 'In welk jaar werd de Eiffeltoren in Parijs officieel geopend?', a: 1889, unit: '' },
+            // Kunst & Literatuur
+            { id: 'art_m1', cat: 'art', diff: 'mega', type: 'estimate', q: 'Hoeveel treden moet je beklimmen om met de trap naar de top van de Eiffeltoren te gaan?', a: 1665, unit: 'treden' },
+            { id: 'art_m2', cat: 'art', diff: 'mega', type: 'estimate', q: 'Hoeveel schilderijen heeft Vincent van Gogh ongeveer gemaakt in zijn leven?', a: 900, unit: 'werken' },
+            { id: 'art_m3', cat: 'art', diff: 'mega', type: 'estimate', q: 'Hoeveel bladzijden telt het dikste Harry Potter-boek (Orde van de Feniks, NL versie)?', a: 840, unit: 'blz.' },
+            // Wetenschap
+            { id: 'sci_m1', cat: 'sci', diff: 'mega', type: 'estimate', q: 'Hoeveel haren heeft een gemiddeld mens ongeveer op zijn hoofd?', a: 100000, unit: 'haren' },
+            { id: 'sci_m2', cat: 'sci', diff: 'mega', type: 'estimate', q: 'Hoeveel graden Celsius is het gemiddeld aan het oppervlak van de zon?', a: 5500, unit: '°C' },
+            { id: 'sci_m3', cat: 'sci', diff: 'mega', type: 'estimate', q: 'Hoeveel kilometer is de gemiddelde afstand van de Aarde naar de Maan?', a: 384400, unit: 'km' },
+            // Sport & Spel
+            { id: 'spo_m1', cat: 'spo', diff: 'mega', type: 'estimate', q: 'Hoeveel kilometer is een Tour de France in totaal gemiddeld lang?', a: 3500, unit: 'km' },
+            { id: 'spo_m2', cat: 'spo', diff: 'mega', type: 'estimate', q: 'Hoeveel minuten duurde de langste tenniswedstrijd ooit (Isner vs Mahut, Wimbledon 2010)?', a: 665, unit: 'min' },
+            { id: 'spo_m3', cat: 'spo', diff: 'mega', type: 'estimate', q: 'Hoeveel kaarten zitten er in een standaard pak speelkaarten zonder jokers?', a: 52, unit: 'kaarten' },
+            // Jaar 2026
+            { id: 'y26_m1', cat: 'y26', diff: 'mega', type: 'estimate', q: 'Hoeveel wedstrijden werden er in totaal gespeeld op het WK voetbal 2026 (met 48 landen)?', a: 104, unit: 'matchen' },
+            { id: 'y26_m2', cat: 'y26', diff: 'mega', type: 'estimate', q: 'Hoeveel gouden medailles werden er uitgereikt op de Olympische Winterspelen van Milaan-Cortina 2026?', a: 116, unit: 'goud' },
+            { id: 'y26_m3', cat: 'y26', diff: 'mega', type: 'estimate', q: 'Hoeveel miljoen mensen woonden er in 2026 ongeveer in België?', a: 11.8, unit: 'miljoen' }
+        ];
+
+        // ==========================================
+        // 3. APP STATE & HELPERS
+        // ==========================================
+        let appMode = 'home'; // 'home' | 'tv' | 'player'
+        let roomCode = '';
+        let roomData = null;
+        let currentRoomRef = null;
+        let localTimerInterval = null;
+        let lastPhaseSeen = null;
+        let lastSpinNonce = null;
+        let lastReactionIdSeen = null;
+        let lastTickSec = null;
+        let localHiddenOpts = []; // 50/50 joker opties die op jouw gsm verborgen zijn
+        let localDoubleActive = false; // x2 verdubbelaar voor huidige vraag
+        let currentWheelRotation = 0;
+        let wheelRenderedRotation = 0;
+        let captainMenuOpen = false;
+        let customQuestionsModalOpen = false;
+        let tvQrModalOpen = false;
+        let tvShowStatsTab = 'podium'; // 'podium' | 'stats'
+        let soundEnabled = true;
+
+        // Laad eventuele eigen vragen (nu gesynchroniseerd via Firebase!)
+        let customQuestionsCache = [];
+        let globalUsedQuestionsCache = [];
+
+        const customQuestionsRef = ref(db, 'global/customQuestions');
+        const globalUsedRef = ref(db, 'global/usedQuestions');
+
+        // Live luisteren naar eigen vragen & al gestelde vragen in Firebase
+        onValue(customQuestionsRef, (snap) => {
+            const val = snap.val();
+            customQuestionsCache = val ? Object.values(val) : [];
+            if (appMode === 'home' || customQuestionsModalOpen) render();
+        });
+
+        onValue(globalUsedRef, (snap) => {
+            const val = snap.val();
+            globalUsedQuestionsCache = Array.isArray(val) ? val : (val ? Object.values(val) : []);
+        });
+
+        function loadGlobalUsedQuestions() {
+            return globalUsedQuestionsCache;
+        }
+        function saveGlobalUsedQuestions(list) {
+            globalUsedQuestionsCache = list;
+            set(globalUsedRef, list).catch(err => console.error("Kon gebruikte vragen niet opslaan:", err));
+        }
+        function loadCustomQuestions() {
+            return customQuestionsCache;
+        }
+        function saveCustomQuestions(list) {
+            customQuestionsCache = list;
+            const obj = {};
+            list.forEach(item => {
+                obj[item.id] = item;
+            });
+            set(customQuestionsRef, obj).catch(err => console.error("Kon eigen vragen niet opslaan:", err));
+        }
+        function getAllQuestions() {
+            return [...QUESTIONS_DB, ...loadCustomQuestions()];
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function getCategory(id) {
+            return CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
+        }
+
+        function getQuestion(id) {
+            return getAllQuestions().find(q => q.id === id) || QUESTIONS_DB[0];
+        }
+
+        function getPlayerList(data) {
+            if (!data || !data.players) return [];
+            return Object.entries(data.players)
+                .map(([id, p]) => {
+                    const avgTimeMs = p.stats?.totalAnswered > 0 ? p.stats.totalTimeMs / p.stats.totalAnswered : Infinity;
+                    return { id, ...p, avgTimeMs };
+                })
+                .sort((a, b) => {
+                    if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
+                    if (a.avgTimeMs !== b.avgTimeMs) return a.avgTimeMs - b.avgTimeMs;
+                    return (b.stats?.correctCount || 0) - (a.stats?.correctCount || 0);
+                });
+        }
+
+        function getCurrentTurnPlayer(data) {
+            if (!data || !data.turnOrder || data.turnOrder.length === 0) return null;
+            const pid = data.turnOrder[data.currentTurnIndex % data.turnOrder.length];
+            const p = data.players?.[pid];
+            return p ? { id: pid, ...p } : null;
+        }
+
+        function showToast(msg, icon = '✨') {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.innerHTML = `<span class="text-xl">${icon}</span><span>${msg}</span>`;
+            el.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 3000);
+        }
+
+        function spawnConfetti(count = 45) {
+            const colors = ['#facc15', '#ec4899', '#3b82f6', '#10b981', '#f97316', '#a855f7', '#ffffff'];
+            for (let i = 0; i < count; i++) {
+                const div = document.createElement('div');
+                div.className = 'confetti-piece rounded-sm';
+                div.style.left = Math.random() * 100 + 'vw';
+                div.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                div.style.animationDuration = (2.5 + Math.random() * 2.5) + 's';
+                div.style.animationDelay = (Math.random() * 0.6) + 's';
+                document.body.appendChild(div);
+                setTimeout(() => div.remove(), 5500);
+            }
+        }
+
+        // ==========================================
+        // 4. GELUIDSEFFECTEN (WEB AUDIO API)
+        // ==========================================
+        let audioCtx = null;
+        function ensureAudio() {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {}
+        }
+
+        function playTone(freq, type = 'sine', duration = 0.12, gainVal = 0.1) {
+            if (!soundEnabled) return;
+            try {
+                ensureAudio();
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function playSpinSound() {
+            let step = 0;
+            const total = 18;
+            function tick() {
+                if (step >= total) return;
+                playTone(320 + (step % 3) * 40, 'triangle', 0.05, 0.07);
+                step++;
+                setTimeout(tick, 90 + step * 16);
+            }
+            tick();
+        }
+
+        function playSuccessSound() {
+            playTone(523.25, 'sine', 0.12, 0.12);
+            setTimeout(() => playTone(659.25, 'sine', 0.12, 0.12), 110);
+            setTimeout(() => playTone(783.99, 'sine', 0.28, 0.14), 220);
+        }
+
+        function playWrongSound() {
+            playTone(220, 'sawtooth', 0.18, 0.09);
+            setTimeout(() => playTone(165, 'sawtooth', 0.3, 0.09), 150);
+        }
+
+        // ==========================================
+        // 5. SVG ASSETS (QUIZMASTER & RAD)
+        // ==========================================
+        function getQuizmasterSVG(sizeClass = "w-32 h-32") {
+            return `
+            <svg class="${sizeClass} mx-auto drop-shadow-2xl" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+                <!-- Gouden glans -->
+                <circle cx="100" cy="100" r="88" fill="#1e293b" stroke="#facc15" stroke-width="5"/>
+                <circle cx="100" cy="100" r="78" fill="none" stroke="#facc15" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.6"/>
+                <!-- Smoking -->
+                <path d="M52 178 C52 142, 148 142, 148 178 Z" fill="#0f172a"/>
+                <path d="M84 146 L100 175 L116 146 Z" fill="#f8fafc"/>
+                <!-- Gouden strikje -->
+                <polygon points="88,148 100,154 88,160" fill="#facc15"/>
+                <polygon points="112,148 100,154 112,160" fill="#facc15"/>
+                <circle cx="100" cy="154" r="4" fill="#ca8a04"/>
+                <!-- Hoofd -->
+                <circle cx="100" cy="104" r="36" fill="#fde68a" stroke="#d97706" stroke-width="2"/>
+                <!-- Oren -->
+                <circle cx="64" cy="105" r="7" fill="#fcd34d"/>
+                <circle cx="136" cy="105" r="7" fill="#fcd34d"/>
+                <!-- Ogen -->
+                <circle cx="87" cy="99" r="5" fill="#0f172a"/>
+                <circle cx="113" cy="99" r="5" fill="#0f172a"/>
+                <circle cx="89" cy="97" r="1.8" fill="#fff"/>
+                <circle cx="115" cy="97" r="1.8" fill="#fff"/>
+                <!-- Wenkbrauwen -->
+                <path d="M78 88 Q87 82 95 88" stroke="#78350f" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                <path d="M105 88 Q113 82 122 88" stroke="#78350f" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                <!-- Glimlach -->
+                <path d="M83 116 Q100 132 117 116" stroke="#78350f" stroke-width="3.5" fill="#fff" stroke-linecap="round"/>
+                <!-- Wangetjes -->
+                <circle cx="77" cy="112" r="5" fill="#fb7185" opacity="0.4"/>
+                <circle cx="123" cy="112" r="5" fill="#fb7185" opacity="0.4"/>
+                <!-- Hoge hoed -->
+                <rect x="66" y="34" width="68" height="42" rx="6" fill="#0f172a" stroke="#facc15" stroke-width="2"/>
+                <rect x="66" y="64" width="68" height="10" fill="#eab308"/>
+                <rect x="52" y="72" width="96" height="10" rx="5" fill="#0f172a" stroke="#facc15" stroke-width="2"/>
+                <!-- Microfoon in hand -->
+                <line x1="146" y1="158" x2="156" y2="128" stroke="#94a3b8" stroke-width="6" stroke-linecap="round"/>
+                <circle cx="158" cy="122" r="9" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
+                <circle cx="144" cy="154" r="8" fill="#fde68a"/>
+            </svg>`;
+        }
+
+        function getWheelSVG(rotationDeg) {
+            const cx = 150, cy = 150, r = 135;
+            const slice = 360 / CATEGORIES.length;
+            let paths = '';
+
+            CATEGORIES.forEach((cat, i) => {
+                const startAngle = (i * slice - 90) * Math.PI / 180;
+                const endAngle = ((i + 1) * slice - 90) * Math.PI / 180;
+                const x1 = cx + r * Math.cos(startAngle);
+                const y1 = cy + r * Math.sin(startAngle);
+                const x2 = cx + r * Math.cos(endAngle);
+                const y2 = cy + r * Math.sin(endAngle);
+                const midAngle = ((i + 0.5) * slice - 90) * Math.PI / 180;
+                const tx = cx + (r * 0.64) * Math.cos(midAngle);
+                const ty = cy + (r * 0.64) * Math.sin(midAngle);
+
+                paths += `
+                    <path d="M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2} Z"
+                          fill="${cat.color}" stroke="#0f172a" stroke-width="4" />
+                    <text x="${tx}" y="${ty}" font-size="30" text-anchor="middle" dominant-baseline="central">${cat.icon}</text>
+                `;
+            });
+
+            return `
+            <div class="relative w-64 h-64 sm:w-72 sm:h-72 lg:w-80 lg:h-80 mx-auto flex items-center justify-center">
+                <!-- Pijl bovenaan -->
+                <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 w-0 h-0 border-l-[16px] border-l-transparent border-r-[16px] border-r-transparent border-t-[30px] border-t-yellow-400 drop-shadow-lg"></div>
+                <svg id="wheel-svg" class="w-full h-full" viewBox="0 0 300 300" style="transform: rotate(${rotationDeg}deg);">
+                    ${paths}
+                    <circle cx="${cx}" cy="${cy}" r="28" fill="#0f172a" stroke="#facc15" stroke-width="6"/>
+                    <text x="${cx}" y="${cy}" font-size="22" text-anchor="middle" dominant-baseline="central">🎉</text>
+                </svg>
+            </div>`;
+        }
+
+        // ==========================================
+        // 6. FIREBASE ACTIES (REALTIME DATABASE)
+        // ==========================================
+        async function createTVRoom() {
+            const code = generateRoomCode();
+            const initialData = {
+                code,
+                hostId: userId,
+                createdAt: Date.now(),
+                status: 'lobby',
+                settings: {
+                    targetScore: 25,
+                    readTimeSec: 10,
+                    answerTimeSec: 10
+                },
+                captainId: null,
+                turnOrder: [],
+                currentTurnIndex: 0,
+                currentCategory: null,
+                currentDifficulty: null,
+                currentQuestionId: null,
+                phaseEndsAt: 0,
+                answerPhaseStartedAt: 0,
+                spinNonce: 0,
+                spinTargetAngle: 0,
+                usedQuestionIds: [],
+                answers: {},
+                lastRoundResult: null,
+                lastReaction: null,
+                players: {}
+            };
+
+            try {
+                await set(roomRef(code), initialData);
+                roomCode = code;
+                roomData = initialData;
+                appMode = 'tv';
+                render();
+                subscribeToRoom(code);
+                ensureAudio();
+                showToast(`Kamer ${code} aangemaakt!`, "📺");
+            } catch (err) {
+                console.error(err);
+                showToast(`Fout bij aanmaken kamer: ${err?.message || err}`, "❌");
+            }
+        }
+
+        async function joinAsPlayer(codeInput, nameInput) {
+            const code = (codeInput || '').trim().toUpperCase();
+            const name = (nameInput || '').trim().slice(0, 18);
+            if (code.length < 4 || !name) {
+                showToast("Vul een geldige kamercode (4 tekens) en je naam in!", "⚠️");
+                return;
+            }
+            try {
+                const rRef = roomRef(code);
+                const snap = await get(rRef);
+                if (!snap.exists()) {
+                    showToast(`Kamer "${code}" niet gevonden.`, "❌");
+                    return;
+                }
+                const data = snap.val();
+                const isFirstPlayer = !data.players || Object.keys(data.players).length === 0;
+                const alreadyExists = data.players && data.players[userId];
+
+                const playerObj = alreadyExists ? {
+                    ...data.players[userId],
+                    name
+                } : {
+                    name,
+                    score: 0,
+                    streak: 0,
+                    jokers: { fifty: true, double: true },
+                    joinedAt: Date.now(),
+                    avatarColor: ['#3b82f6','#ec4899','#f59e0b','#10b981','#8b5cf6','#ef4444','#06b6d4'][Math.floor(Math.random()*7)],
+                    stats: {
+                        correctCount: 0,
+                        totalAnswered: 0,
+                        totalTimeMs: 0,
+                        fastestCount: 0,
+                        megaWins: 0,
+                        fastestWrongCount: 0,
+                        catStats: {}
+                    }
+                };
+
+                const updates = {
+                    [`players/${userId}`]: playerObj
+                };
+
+                if (isFirstPlayer || !data.captainId) {
+                    updates.captainId = userId;
+                }
+                const currentOrder = Array.isArray(data.turnOrder) ? [...data.turnOrder] : [];
+                if (!currentOrder.includes(userId)) {
+                    currentOrder.push(userId);
+                    updates.turnOrder = currentOrder;
+                }
+
+                await update(rRef, updates);
+                roomCode = code;
+                appMode = 'player';
+                render();
+                subscribeToRoom(code);
+                ensureAudio();
+                showToast(`Welkom ${name}!`, "🎉");
+            } catch (err) {
+                console.error(err);
+                showToast("Kon niet deelnemen aan de kamer.", "❌");
+            }
+        }
+
+        function subscribeToRoom(code) {
+            if (currentRoomRef) off(currentRoomRef);
+            currentRoomRef = roomRef(code);
+            onValue(currentRoomRef, (snap) => {
+                if (!snap.exists()) {
+                    showToast("Deze kamer bestaat niet meer.", "⚠️");
+                    return;
+                }
+                const prev = roomData;
+                roomData = snap.val();
+
+                if (appMode === 'tv') {
+                    handleTVEvents(prev, roomData);
+                }
+
+                if (appMode === 'player' && prev?.status !== roomData.status) {
+                    if (roomData.status === 'reading' || roomData.status === 'spin') {
+                        localHiddenOpts = [];
+                        localDoubleActive = false;
+                    }
+                    if (roomData.status === 'reveal') {
+                        const myAns = roomData.answers?.[userId];
+                        if (myAns?.correct) playSuccessSound();
+                        else if (myAns) playWrongSound();
+                    }
+                }
+
+                render();
+                syncTimerLoop();
+            }, (err) => {
+                console.error("Realtime DB fout:", err);
+                showToast("Verbinding met quiz onderbroken.", "⚠️");
+            });
+        }
+
+        function spawnFloatingEmoji(emoji) {
+            const div = document.createElement('div');
+            div.className = 'floating-emoji';
+            div.textContent = emoji;
+            div.style.left = (10 + Math.random() * 80) + 'vw';
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 3300);
+        }
+
+        function handleTVEvents(prev, next) {
+            if (next.lastReaction?.id && next.lastReaction.id !== lastReactionIdSeen) {
+                lastReactionIdSeen = next.lastReaction.id;
+                spawnFloatingEmoji(next.lastReaction.emoji);
+            }
+            if (next.spinNonce && next.spinNonce !== lastSpinNonce) {
+                lastSpinNonce = next.spinNonce;
+                const startAngle = wheelRenderedRotation;
+                const targetAngle = next.spinTargetAngle || (startAngle + 1800);
+                currentWheelRotation = targetAngle;
+                playSpinSound();
+
+                // Vloeiende Wheel-of-Fortune animatie met requestAnimationFrame
+                const durationMs = 4000;
+                const startTime = performance.now();
+
+                function animateWheel(now) {
+                    const elapsed = now - startTime;
+                    const progress = Math.min(1, elapsed / durationMs);
+                    // Cubic ease-out (snel starten, langzaam uitbollen)
+                    const ease = 1 - Math.pow(1 - progress, 3);
+                    const angle = startAngle + (targetAngle - startAngle) * ease;
+                    wheelRenderedRotation = angle;
+
+                    const wheelEl = document.getElementById('wheel-svg');
+                    if (wheelEl) {
+                        wheelEl.style.transition = 'none';
+                        wheelEl.style.transform = `rotate(${angle}deg)`;
+                    }
+                    if (progress < 1) {
+                        requestAnimationFrame(animateWheel);
+                    }
+                }
+                requestAnimationFrame(animateWheel);
+            }
+            if (next.status !== lastPhaseSeen) {
+                lastPhaseSeen = next.status;
+                if (next.status === 'reveal') {
+                    if (next.lastRoundResult?.correctPlayerIds?.length > 0) {
+                        playSuccessSound();
+                        spawnConfetti(30);
+                    } else {
+                        playWrongSound();
+                    }
+                } else if (next.status === 'finished') {
+                    playSuccessSound();
+                    spawnConfetti(80);
+                }
+            }
+        }
+
+        function syncTimerLoop() {
+            if (localTimerInterval) clearInterval(localTimerInterval);
+            if (!roomData) return;
+            if (roomData.status !== 'reading' && roomData.status !== 'answering') return;
+
+            localTimerInterval = setInterval(async () => {
+                if (!roomData) return;
+                const remMs = Math.max(0, (roomData.phaseEndsAt || 0) - Date.now());
+                const secText = Math.ceil(remMs / 1000);
+                const el = document.getElementById('timer-display');
+                if (el) el.textContent = secText + 's';
+
+                // Laatste 3 seconden hartslag + tik-tak op TV
+                if (appMode === 'tv' && roomData.status === 'answering') {
+                    const tvWrap = document.getElementById('tv-screen-wrapper');
+                    if (secText <= 3 && secText > 0) {
+                        if (tvWrap) tvWrap.classList.add('heartbeat-danger');
+                        if (lastTickSec !== secText) {
+                            lastTickSec = secText;
+                            playTone(880, 'square', 0.06, 0.08);
+                        }
+                    } else if (tvWrap) {
+                        tvWrap.classList.remove('heartbeat-danger');
+                    }
+                }
+
+                if (appMode === 'tv') {
+                    const pIds = Object.keys(roomData.players || {});
+                    const ansIds = Object.keys(roomData.answers || {});
+                    const allAnswered = pIds.length > 0 && ansIds.length >= pIds.length;
+
+                    if (roomData.status === 'reading' && remMs <= 0) {
+                        clearInterval(localTimerInterval);
+                        const ansMs = (roomData.settings?.answerTimeSec || 10) * 1000;
+                        lastTickSec = null;
+                        await update(roomRef(roomCode), {
+                            status: 'answering',
+                            answerPhaseStartedAt: Date.now(),
+                            phaseEndsAt: Date.now() + ansMs
+                        });
+                    } else if (roomData.status === 'answering' && (remMs <= 0 || allAnswered)) {
+                        clearInterval(localTimerInterval);
+                        lastTickSec = null;
+                        const tvWrap = document.getElementById('tv-screen-wrapper');
+                        if (tvWrap) tvWrap.classList.remove('heartbeat-danger');
+                        await calculateAndRevealRound();
+                    }
+                }
+            }, 120);
+        }
+
+        async function calculateAndRevealRound() {
+            if (!roomData || !roomData.currentQuestionId) return;
+            const q = getQuestion(roomData.currentQuestionId);
+            const isEstimate = q.type === 'estimate' || q.diff === 'mega';
+            const diff = DIFFICULTIES[roomData.currentDifficulty] || DIFFICULTIES.standard;
+            const basePts = diff.pts;
+            const players = JSON.parse(JSON.stringify(roomData.players || {}));
+            const answers = JSON.parse(JSON.stringify(roomData.answers || {}));
+
+            let fastestId = null;
+            let fastestMs = Infinity;
+            let fastestAnyId = null;
+            let fastestAnyMs = Infinity;
+            const correctPlayerIds = [];
+
+            // Bepaal snelste antwoorder ooit (voor Pechvogel-award)
+            Object.keys(players).forEach(pid => {
+                const ans = answers[pid];
+                if (ans && (ans.timeMs || 99999) < fastestAnyMs) {
+                    fastestAnyMs = ans.timeMs || 99999;
+                    fastestAnyId = pid;
+                }
+            });
+
+            if (isEstimate) {
+                // Schattingsvraag: wie er het dichtste bij zit wint! (bij gelijkspel de snelste)
+                let bestId = null;
+                let bestDist = Infinity;
+                let bestTime = Infinity;
+
+                Object.keys(players).forEach(pid => {
+                    const ans = answers[pid];
+                    if (!players[pid].stats) {
+                        players[pid].stats = { correctCount: 0, totalAnswered: 0, totalTimeMs: 0, fastestCount: 0, megaWins: 0, fastestWrongCount: 0, catStats: {} };
+                    }
+                    if (!players[pid].stats.catStats) players[pid].stats.catStats = {};
+                    const catKey = q.cat;
+                    if (!players[pid].stats.catStats[catKey]) {
+                        players[pid].stats.catStats[catKey] = { correct: 0, total: 0 };
+                    }
+                    if (ans && typeof ans.value === 'number' && !isNaN(ans.value)) {
+                        players[pid].stats.totalAnswered += 1;
+                        players[pid].stats.totalTimeMs += (ans.timeMs || 10000);
+                        players[pid].stats.catStats[catKey].total += 1;
+                        const dist = Math.abs(ans.value - Number(q.a));
+                        ans.diffFromTarget = Number(dist.toFixed(2));
+                        if (dist < bestDist || (dist === bestDist && (ans.timeMs || 99999) < bestTime)) {
+                            bestDist = dist;
+                            bestTime = ans.timeMs || 99999;
+                            bestId = pid;
+                        }
+                    }
+                });
+
+                Object.keys(players).forEach(pid => {
+                    if (pid === bestId) {
+                        const ans = answers[pid];
+                        ans.correct = true;
+                        correctPlayerIds.push(pid);
+                        players[pid].streak = (players[pid].streak || 0) + 1;
+                        const streakBonus = players[pid].streak >= 3 ? 1 : 0;
+                        const mult = ans.usedDouble ? 2 : 1;
+                        players[pid].score = (players[pid].score || 0) + (basePts * mult) + streakBonus;
+                        players[pid].stats.correctCount += 1;
+                        players[pid].stats.megaWins = (players[pid].stats.megaWins || 0) + 1;
+                        players[pid].stats.catStats[q.cat].correct += 1;
+                        fastestId = pid;
+                        fastestMs = ans.timeMs || 0;
+                    } else {
+                        players[pid].streak = 0;
+                    }
+                });
+            } else {
+                Object.keys(players).forEach(pid => {
+                    const ans = answers[pid];
+                    if (!players[pid].stats) {
+                        players[pid].stats = { correctCount: 0, totalAnswered: 0, totalTimeMs: 0, fastestCount: 0, megaWins: 0, fastestWrongCount: 0, catStats: {} };
+                    }
+                    if (!players[pid].stats.catStats) players[pid].stats.catStats = {};
+                    const catKey = q.cat;
+                    if (!players[pid].stats.catStats[catKey]) {
+                        players[pid].stats.catStats[catKey] = { correct: 0, total: 0 };
+                    }
+
+                    if (ans) {
+                        players[pid].stats.totalAnswered += 1;
+                        players[pid].stats.totalTimeMs += (ans.timeMs || 10000);
+                        players[pid].stats.catStats[catKey].total += 1;
+
+                        if (ans.option === q.a) {
+                            ans.correct = true;
+                            correctPlayerIds.push(pid);
+                            players[pid].streak = (players[pid].streak || 0) + 1;
+                            const streakBonus = players[pid].streak >= 3 ? 1 : 0;
+                            const mult = ans.usedDouble ? 2 : 1;
+                            players[pid].stats.correctCount += 1;
+                            players[pid].stats.catStats[catKey].correct += 1;
+                            players[pid].score = (players[pid].score || 0) + (basePts * mult) + streakBonus;
+                            if (ans.timeMs < fastestMs) {
+                                fastestMs = ans.timeMs;
+                                fastestId = pid;
+                            }
+                        } else {
+                            ans.correct = false;
+                            players[pid].streak = 0;
+                            if (pid === fastestAnyId) {
+                                players[pid].stats.fastestWrongCount = (players[pid].stats.fastestWrongCount || 0) + 1;
+                            }
+                        }
+                    } else {
+                        players[pid].streak = 0;
+                    }
+                });
+
+                if (fastestId && players[fastestId]) {
+                    players[fastestId].score = (players[fastestId].score || 0) + 1;
+                    players[fastestId].stats.fastestCount = (players[fastestId].stats.fastestCount || 0) + 1;
+                    answers[fastestId].bonus = true;
+                }
+            }
+
+            const targetScore = roomData.settings?.targetScore || 25;
+            const winnerReached = Object.values(players).some(p => (p.score || 0) >= targetScore);
+
+            await update(roomRef(roomCode), {
+                status: 'reveal',
+                players,
+                answers,
+                lastRoundResult: {
+                    isEstimate,
+                    correctOption: q.a,
+                    basePoints: basePts,
+                    correctPlayerIds,
+                    fastestId,
+                    fastestMs: fastestId ? fastestMs : null,
+                    winnerReached
+                }
+            });
+        }
+
+        // --- Speler & Kapitein Acties ---
+        async function startGame() {
+            if (!roomData) return;
+            const pIds = getPlayerList(roomData).map(p => p.id);
+            if (pIds.length === 0) return;
+            await update(roomRef(roomCode), {
+                status: 'spin',
+                turnOrder: pIds,
+                currentTurnIndex: 0,
+                currentCategory: null,
+                currentDifficulty: null,
+                currentQuestionId: null,
+                answers: {},
+                lastRoundResult: null
+            });
+        }
+
+        async function spinWheelAction() {
+            if (!roomData) return;
+            const catIdx = Math.floor(Math.random() * CATEGORIES.length);
+            const chosenCat = CATEGORIES[catIdx];
+            const sliceAngle = 360 / CATEGORIES.length;
+            const targetSliceCenter = (catIdx * sliceAngle) + (sliceAngle / 2);
+            const spins = 5 * 360;
+            const newAngle = (roomData.spinTargetAngle || 0) + spins + (360 - ((roomData.spinTargetAngle || 0) % 360)) + (360 - targetSliceCenter);
+
+            await update(roomRef(roomCode), {
+                spinNonce: (roomData.spinNonce || 0) + 1,
+                spinTargetAngle: newAngle,
+                currentCategory: chosenCat.id,
+                currentDifficulty: null,
+                answers: {},
+                lastRoundResult: null
+            });
+
+            setTimeout(async () => {
+                try {
+                    const snap = await get(roomRef(roomCode));
+                    if (snap.exists() && snap.val().status === 'spin') {
+                        await update(roomRef(roomCode), { status: 'choose_diff' });
+                    }
+                } catch (e) {}
+            }, 4300);
+        }
+
+        async function chooseDifficulty(diffKey) {
+            if (!roomData || !roomData.currentCategory) return;
+            const used = roomData.usedQuestionIds || [];
+            const globalUsed = loadGlobalUsedQuestions();
+            const allQ = getAllQuestions();
+            const pool = allQ.filter(q => q.cat === roomData.currentCategory && q.diff === diffKey);
+
+            // 1. Eerst vragen die zowel in deze kamer als in vorige spellen nog niet gebruikt zijn
+            let candidates = pool.filter(q => !used.includes(q.id) && !globalUsed.includes(q.id));
+            // 2. Zijn ze allemaal al eens geweest in vorige spellen? Gebruik dan vragen die in *deze* kamer nog niet zijn geweest
+            if (candidates.length === 0) {
+                candidates = pool.filter(q => !used.includes(q.id));
+            }
+            // 3. Als ook in deze kamer alles op is, reset deze categorie/moeilijkheid en kies opnieuw
+            if (candidates.length === 0) {
+                candidates = pool;
+            }
+            const q = candidates[Math.floor(Math.random() * candidates.length)];
+            const readMs = (roomData.settings?.readTimeSec || 10) * 1000;
+
+            // Bewaar ook globaal zodat een nieuw spel niet met dezelfde vragen begint
+            const nextGlobalUsed = globalUsed.includes(q.id) ? globalUsed : [...globalUsed, q.id];
+            // Houd de lijst beheersbaar als de hele pool is geweest
+            const cleanedGlobal = pool.every(item => nextGlobalUsed.includes(item.id))
+                ? nextGlobalUsed.filter(id => !pool.some(item => item.id === id) || id === q.id)
+                : nextGlobalUsed;
+            saveGlobalUsedQuestions(cleanedGlobal);
+
+            await update(roomRef(roomCode), {
+                currentDifficulty: diffKey,
+                currentQuestionId: q.id,
+                usedQuestionIds: [...used, q.id],
+                status: 'reading',
+                phaseEndsAt: Date.now() + readMs,
+                answers: {}
+            });
+        }
+
+        async function submitAnswer(optIdx) {
+            if (!roomData || roomData.status !== 'answering') return;
+            if (roomData.answers && roomData.answers[userId]) return;
+            const timeMs = Math.max(50, Date.now() - (roomData.answerPhaseStartedAt || Date.now()));
+            const updates = {
+                [`answers/${userId}`]: {
+                    option: optIdx,
+                    timeMs,
+                    correct: false,
+                    usedDouble: localDoubleActive
+                }
+            };
+            if (localDoubleActive) {
+                updates[`players/${userId}/jokers/double`] = false;
+            }
+            await update(roomRef(roomCode), updates);
+            localDoubleActive = false;
+            playTone(700, 'sine', 0.08, 0.12);
+        }
+
+        async function submitEstimate(rawVal) {
+            if (!roomData || roomData.status !== 'answering') return;
+            if (roomData.answers && roomData.answers[userId]) return;
+            const cleaned = String(rawVal || '').replace(',', '.').trim();
+            const num = parseFloat(cleaned);
+            if (isNaN(num)) {
+                showToast("Vul een geldig getal in!", "⚠️");
+                return;
+            }
+            const timeMs = Math.max(50, Date.now() - (roomData.answerPhaseStartedAt || Date.now()));
+            const updates = {
+                [`answers/${userId}`]: {
+                    value: num,
+                    timeMs,
+                    correct: false,
+                    usedDouble: localDoubleActive
+                }
+            };
+            if (localDoubleActive) {
+                updates[`players/${userId}/jokers/double`] = false;
+            }
+            await update(roomRef(roomCode), updates);
+            localDoubleActive = false;
+            playTone(760, 'sine', 0.08, 0.12);
+        }
+
+        async function useFiftyFiftyJoker() {
+            if (!roomData || roomData.status !== 'answering') return;
+            const me = roomData.players?.[userId];
+            if (!me?.jokers?.fifty || localHiddenOpts.length > 0) return;
+            const q = getQuestion(roomData.currentQuestionId);
+            if (!q || q.type === 'estimate' || q.diff === 'mega') return;
+            const wrongIndices = [0, 1, 2, 3].filter(i => i !== q.a);
+            wrongIndices.sort(() => Math.random() - 0.5);
+            localHiddenOpts = wrongIndices.slice(0, 2);
+            await update(roomRef(roomCode), { [`players/${userId}/jokers/fifty`]: false });
+            showToast("50/50 joker gebruikt! 2 foute opties weg.", "✂️");
+            render();
+        }
+
+        async function sendEmojiReaction(emoji) {
+            if (!roomCode) return;
+            await update(roomRef(roomCode), {
+                lastReaction: { id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), emoji, by: userId }
+            });
+        }
+
+        async function nextRoundOrFinish() {
+            if (!roomData) return;
+            if (roomData.lastRoundResult?.winnerReached) {
+                await update(roomRef(roomCode), { status: 'finished' });
+                return;
+            }
+            const nextIdx = ((roomData.currentTurnIndex || 0) + 1) % Math.max(1, (roomData.turnOrder || []).length);
+            await update(roomRef(roomCode), {
+                status: 'spin',
+                currentTurnIndex: nextIdx,
+                currentCategory: null,
+                currentDifficulty: null,
+                currentQuestionId: null,
+                answers: {},
+                lastRoundResult: null
+            });
+        }
+
+        async function endGameNow() {
+            await update(roomRef(roomCode), { status: 'finished' });
+            captainMenuOpen = false;
+            render();
+        }
+
+        async function updateSettings(key, val) {
+            const num = Math.max(1, Number(val) || 5);
+            await update(roomRef(roomCode), { [`settings/${key}`]: num });
+            showToast("Instelling aangepast!", "⚙️");
+        }
+
+        async function transferCaptain(newCapId) {
+            await update(roomRef(roomCode), { captainId: newCapId });
+            captainMenuOpen = false;
+            showToast("Kapitein overgedragen!", "👑");
+            render();
+        }
+
+        async function removePlayer(pid) {
+            if (!roomData || !pid) return;
+            const newPlayers = { ...(roomData.players || {}) };
+            delete newPlayers[pid];
+            const newOrder = (roomData.turnOrder || []).filter(id => id !== pid);
+            const updates = {
+                players: newPlayers,
+                turnOrder: newOrder
+            };
+            if (roomData.captainId === pid) {
+                updates.captainId = newOrder.length > 0 ? newOrder[0] : null;
+            }
+            if (newOrder.length > 0) {
+                updates.currentTurnIndex = (roomData.currentTurnIndex || 0) % newOrder.length;
+            } else {
+                updates.currentTurnIndex = 0;
+            }
+            await update(roomRef(roomCode), updates);
+            if (pid === userId) {
+                appMode = 'home';
+                roomCode = '';
+                roomData = null;
+                if (currentRoomRef) off(currentRoomRef);
+                showToast("Je hebt het spel verlaten.", "👋");
+            } else {
+                showToast("Speler verwijderd.", "🗑️");
+            }
+            render();
+        }
+
+        async function restartSamePlayers() {
+            if (!roomData) return;
+            const resetPlayers = {};
+            Object.entries(roomData.players || {}).forEach(([pid, p]) => {
+                resetPlayers[pid] = {
+                    ...p,
+                    score: 0,
+                    streak: 0,
+                    jokers: { fifty: true, double: true },
+                    stats: { correctCount: 0, totalAnswered: 0, totalTimeMs: 0, fastestCount: 0, megaWins: 0, fastestWrongCount: 0, catStats: {} }
+                };
+            });
+            await update(roomRef(roomCode), {
+                status: 'lobby',
+                players: resetPlayers,
+                currentTurnIndex: 0,
+                currentCategory: null,
+                currentDifficulty: null,
+                currentQuestionId: null,
+                answers: {},
+                lastRoundResult: null,
+                usedQuestionIds: []
+            });
+            showToast("Nieuwe quiz gestart met dezelfde spelers!", "🔄");
+        }
+
+        function renderCustomQuestionsModal() {
+            if (!customQuestionsModalOpen) return '';
+            const customList = loadCustomQuestions();
+            return `
+            <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+                <div class="w-full max-w-lg max-h-[90dvh] overflow-y-auto card-glass rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-title text-2xl font-bold text-yellow-300">✍️ Eigen vragen beheren</h3>
+                        <button id="btn-close-custom-q" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+                    </div>
+                    <p class="text-xs text-slate-300">Voeg je eigen vragen toe aan de ${QUESTIONS_DB.length} ingebouwde vragen. Ze worden automatisch in Firebase bewaard voor alle toestellen.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+                        <select id="cq-cat" class="p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white">
+                            ${CATEGORIES.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('')}
+                        </select>
+                        <select id="cq-diff" class="p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white">
+                            <option value="easy">Makkelijk (1 pt)</option>
+                            <option value="standard" selected>Standaard (3 pt)</option>
+                            <option value="hard">Heel moeilijk (5 pt)</option>
+                        </select>
+                        <input id="cq-q" type="text" placeholder="Jouw vraag..." class="sm:col-span-2 p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <input id="cq-o0" type="text" placeholder="Optie A" class="p-2 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <input id="cq-o1" type="text" placeholder="Optie B" class="p-2 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <input id="cq-o2" type="text" placeholder="Optie C" class="p-2 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <input id="cq-o3" type="text" placeholder="Optie D" class="p-2 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <select id="cq-a" class="sm:col-span-2 p-2.5 rounded-xl bg-slate-900 border border-emerald-500 text-emerald-300 font-bold">
+                            <option value="0">Juiste antwoord: A</option>
+                            <option value="1">Juiste antwoord: B</option>
+                            <option value="2">Juiste antwoord: C</option>
+                            <option value="3">Juiste antwoord: D</option>
+                        </select>
+                    </div>
+                    <button id="btn-add-custom-q" class="w-full py-2.5 rounded-xl gold-btn text-slate-950 font-title font-bold text-lg">➕ Vraag opslaan</button>
+                    <div class="pt-2 border-t border-slate-700 space-y-2">
+                        <div class="text-sm font-bold text-yellow-200">Jouw eigen vragen (${customList.length}):</div>
+                        ${customList.length === 0 ? `<div class="text-xs text-slate-400 italic">Nog geen eigen vragen toegevoegd.</div>` : customList.map(cq => `
+                            <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-700 flex items-center justify-between gap-2 text-xs">
+                                <div>
+                                    <span class="font-bold text-yellow-300">${getCategory(cq.cat).icon}</span>
+                                    <span>${cq.q}</span>
+                                </div>
+                                <button class="btn-del-cq px-2 py-1 rounded-lg bg-rose-800 text-white" data-id="${cq.id}">🗑️</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function bindCustomQuestionEvents() {
+            document.getElementById('btn-open-custom-q')?.addEventListener('click', () => {
+                customQuestionsModalOpen = true;
+                render();
+            });
+            document.getElementById('btn-close-custom-q')?.addEventListener('click', () => {
+                customQuestionsModalOpen = false;
+                render();
+            });
+            document.getElementById('btn-add-custom-q')?.addEventListener('click', () => {
+                const cat = document.getElementById('cq-cat')?.value;
+                const diff = document.getElementById('cq-diff')?.value;
+                const q = document.getElementById('cq-q')?.value.trim();
+                const o = [0,1,2,3].map(i => document.getElementById(`cq-o${i}`)?.value.trim());
+                const a = Number(document.getElementById('cq-a')?.value || 0);
+                if (!q || o.some(opt => !opt)) {
+                    showToast("Vul de vraag en alle 4 opties in!", "⚠️");
+                    return;
+                }
+                const list = loadCustomQuestions();
+                list.push({ id: 'cust_' + Date.now(), cat, diff, q, o, a });
+                saveCustomQuestions(list);
+                showToast("Eigen vraag toegevoegd!", "✅");
+                render();
+            });
+            document.querySelectorAll('.btn-del-cq').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.id;
+                    const list = loadCustomQuestions().filter(item => item.id !== id);
+                    saveCustomQuestions(list);
+                    showToast("Vraag verwijderd.", "🗑️");
+                    render();
+                });
+            });
+        }
+
+        // ==========================================
+        // 7. SCHERMEN RENDEREN
+        // ==========================================
+        function render() {
+            const root = document.getElementById('app');
+            if (!root) return;
+
+            if (appMode === 'home') {
+                root.innerHTML = renderHome() + renderCustomQuestionsModal();
+                const params = new URLSearchParams(window.location.search);
+                const prefillCode = params.get('code');
+                const codeInp = document.getElementById('join-code');
+                if (prefillCode && codeInp && !codeInp.value) {
+                    codeInp.value = prefillCode.toUpperCase();
+                }
+                document.getElementById('btn-host-tv')?.addEventListener('click', createTVRoom);
+                document.getElementById('btn-join-player')?.addEventListener('click', () => {
+                    const code = document.getElementById('join-code')?.value;
+                    const name = document.getElementById('join-name')?.value;
+                    joinAsPlayer(code, name);
+                });
+                bindCustomQuestionEvents();
+                return;
+            }
+
+            if (appMode === 'tv') {
+                root.innerHTML = renderTV();
+                document.getElementById('btn-toggle-sound')?.addEventListener('click', () => {
+                    soundEnabled = !soundEnabled;
+                    render();
+                });
+                document.getElementById('btn-tv-qr-toggle')?.addEventListener('click', () => {
+                    tvQrModalOpen = !tvQrModalOpen;
+                    render();
+                });
+                document.getElementById('btn-tv-qr-close')?.addEventListener('click', () => {
+                    tvQrModalOpen = false;
+                    render();
+                });
+                document.getElementById('btn-tab-podium')?.addEventListener('click', () => {
+                    tvShowStatsTab = 'podium';
+                    render();
+                });
+                document.getElementById('btn-tab-stats')?.addEventListener('click', () => {
+                    tvShowStatsTab = 'stats';
+                    render();
+                });
+                document.getElementById('btn-tv-new-room')?.addEventListener('click', createTVRoom);
+                return;
+            }
+
+            if (appMode === 'player') {
+                root.innerHTML = renderPlayer() + renderCustomQuestionsModal();
+                bindPlayerEvents();
+                bindCustomQuestionEvents();
+            }
+        }
+
+        function renderHome() {
+            return `
+            <div class="flex-1 flex flex-col items-center justify-center p-5 max-w-xl mx-auto w-full text-center">
+                ${getQuizmasterSVG("w-36 h-36 sm:w-44 sm:h-44 mb-4")}
+                <h1 class="font-title text-3xl sm:text-5xl font-bold gold-gradient leading-tight mb-2">
+                    DE PALSTERBOEBEL<br/>NIEUWJAARSQUIZ
+                </h1>
+                <p class="text-slate-300 text-sm sm:text-base mb-8">
+                    Draai aan het rad, kies je moeilijkheidsgraad en wees de snelste!
+                </p>
+
+                <div class="w-full space-y-5">
+                    <!-- Speel mee (GSM) -->
+                    <div class="card-glass rounded-3xl p-5 sm:p-6 shadow-xl text-left">
+                        <h2 class="font-title text-xl font-bold text-yellow-300 mb-3 flex items-center gap-2">
+                            <span>📱</span> Speel mee (GSM / Speler)
+                        </h2>
+                        <div class="space-y-3">
+                            <input id="join-code" type="text" maxlength="4" placeholder="Kamercode (bv. AB12)"
+                                class="w-full px-4 py-3 rounded-2xl bg-slate-900/90 border border-slate-600 focus:border-yellow-400 focus:outline-none text-white text-center font-bold tracking-widest uppercase text-lg" />
+                            <input id="join-name" type="text" maxlength="18" placeholder="Jouw naam"
+                                class="w-full px-4 py-3 rounded-2xl bg-slate-900/90 border border-slate-600 focus:border-yellow-400 focus:outline-none text-white text-center font-semibold text-lg" />
+                            <button id="btn-join-player" class="w-full py-3.5 rounded-2xl gold-btn text-slate-950 font-title font-bold text-xl">
+                                Doe mee!
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- TV Scherm (Laptop) -->
+                    <div class="card-glass rounded-3xl p-4 sm:p-5 space-y-2.5 text-center">
+                        <button id="btn-host-tv" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 border border-indigo-400 text-white font-title font-bold text-lg shadow-lg transition">
+                            📺 Start als TV-Scherm (Laptop)
+                        </button>
+                        <button id="btn-open-custom-q" class="w-full py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-yellow-300 font-semibold text-sm transition">
+                            ✍️ Eigen vragen toevoegen (${QUESTIONS_DB.length + loadCustomQuestions().length} vragen)
+                        </button>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderTV() {
+            if (!roomData) return `<div class="p-10 text-center text-yellow-300">Kamer laden...</div>`;
+            const players = getPlayerList(roomData);
+            const turnPlayer = getCurrentTurnPlayer(roomData);
+            const cat = roomData.currentCategory ? getCategory(roomData.currentCategory) : null;
+            const q = roomData.currentQuestionId ? getQuestion(roomData.currentQuestionId) : null;
+            const diff = roomData.currentDifficulty ? DIFFICULTIES[roomData.currentDifficulty] : null;
+            const answers = roomData.answers || {};
+
+            const header = `
+            <header class="flex flex-wrap items-center justify-between gap-4 px-6 sm:px-8 py-3.5 bg-slate-950/80 border-b border-yellow-500/25 rounded-t-3xl shrink-0">
+                <div class="flex items-center gap-3.5">
+                    <span class="text-3xl sm:text-4xl">🎆</span>
+                    <div>
+                        <h1 class="font-title text-xl sm:text-2xl md:text-3xl font-bold gold-gradient leading-tight">DE PALSTERBOEBEL NIEUWJAARSQUIZ</h1>
+                        <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Doel: <span class="text-yellow-300 font-bold">${roomData.settings?.targetScore || 25} pt</span> • Leestijd: ${roomData.settings?.readTimeSec || 10}s • Antwoordtijd: ${roomData.settings?.answerTimeSec || 10}s</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button id="btn-tv-qr-toggle" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-bold border border-indigo-400 shadow">
+                        📱 QR
+                    </button>
+                    <button id="btn-toggle-sound" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-semibold border border-slate-600">
+                        ${soundEnabled ? '🔊 Aan' : '🔇 Uit'}
+                    </button>
+                    <div class="px-4 py-1.5 rounded-xl bg-yellow-400/15 border border-yellow-400/50 text-center">
+                        <div class="text-[10px] uppercase tracking-wider text-yellow-200 font-bold">Kamercode</div>
+                        <div class="font-title text-2xl font-bold text-yellow-400 tracking-widest leading-none">${roomCode}</div>
+                    </div>
+                </div>
+            </header>`;
+
+            const joinUrl = `${window.location.origin}${window.location.pathname}?code=${encodeURIComponent(roomCode)}`;
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(joinUrl)}`;
+            const qrModal = tvQrModalOpen ? `
+            <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-6">
+                <div class="card-glass rounded-3xl p-6 text-center max-w-sm w-full border-2 border-yellow-400 shadow-2xl">
+                    <h3 class="font-title text-2xl font-bold text-yellow-300 mb-3">📱 Meespelen? Scan!</h3>
+                    <div class="p-3 rounded-2xl bg-white inline-block shadow-xl">
+                        <img src="${qrUrl}" alt="QR-code om mee te spelen" class="w-52 h-52 rounded-lg"/>
+                    </div>
+                    <div class="mt-3 text-slate-200 text-sm">Of ga naar de link met code <span class="text-yellow-400 font-title font-bold text-xl tracking-widest">${roomCode}</span></div>
+                    <button id="btn-tv-qr-close" class="mt-5 w-full py-2.5 rounded-xl gold-btn text-slate-950 font-title font-bold text-lg">Sluiten</button>
+                </div>
+            </div>` : '';
+
+            let mainContent = '';
+
+            if (roomData.status === 'lobby') {
+                mainContent = `
+                <div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+                    <div class="flex flex-col sm:flex-row items-center gap-6 mb-6">
+                        ${getQuizmasterSVG("w-32 h-32")}
+                        <div class="p-3 rounded-2xl bg-white shadow-2xl border-4 border-yellow-400">
+                            <img src="${qrUrl}" alt="QR-code om mee te spelen" class="w-36 h-36 rounded-lg"/>
+                            <div class="text-slate-900 font-bold text-xs mt-1">Scan om mee te doen!</div>
+                        </div>
+                    </div>
+                    <h2 class="font-title text-3xl sm:text-5xl font-bold text-white mb-2">Wachten op spelers...</h2>
+                    <p class="text-lg text-slate-300 mb-6">Scan de QR-code of vul code <span class="text-yellow-400 font-bold text-2xl tracking-widest px-2 py-0.5 rounded-lg bg-slate-800">${roomCode}</span> in!</p>
+                    <div class="flex flex-wrap justify-center gap-3 max-w-3xl">
+                        ${players.length === 0
+                            ? `<div class="px-5 py-3 rounded-2xl bg-slate-800/70 text-slate-400 italic">Nog niemand aangemeld...</div>`
+                            : players.map(p => `
+                                <div class="px-5 py-3 rounded-2xl card-glass flex items-center gap-3 text-lg font-bold shadow-lg">
+                                    <span class="w-4 h-4 rounded-full" style="background:${p.avatarColor || '#facc15'}"></span>
+                                    <span>${p.name}</span>
+                                    ${p.id === roomData.captainId ? '<span class="text-yellow-400 text-sm">👑</span>' : ''}
+                                </div>`).join('')
+                        }
+                    </div>
+                    ${players.length > 0 ? `<p class="mt-8 text-yellow-300 font-semibold animate-pulse">De kapitein kan het spel starten op zijn GSM!</p>` : ''}
+                </div>`;
+            } else if (roomData.status === 'spin' || roomData.status === 'choose_diff') {
+                mainContent = `
+                <div class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 text-center min-h-0">
+                    <div class="mb-3 px-5 py-1.5 rounded-full bg-slate-800/90 border border-yellow-400/40 text-lg font-bold">
+                        Beurt van: <span class="text-yellow-300">${turnPlayer?.name || '...'}</span>
+                    </div>
+                    ${getWheelSVG(currentWheelRotation)}
+                    ${roomData.status === 'spin'
+                        ? `<p class="mt-4 font-title text-xl sm:text-2xl text-yellow-300 animate-pulse">Wachten tot ${turnPlayer?.name || 'de speler'} aan het rad draait...</p>`
+                        : `<div class="mt-4 px-7 py-3 rounded-3xl card-glass border-2" style="border-color:${cat.color}">
+                               <div class="text-3xl mb-0.5">${cat.icon}</div>
+                               <div class="font-title text-2xl sm:text-3xl font-bold" style="color:${cat.color}">${cat.name}</div>
+                               <p class="text-slate-200 text-sm mt-0.5">${turnPlayer?.name || 'Speler'} kiest de moeilijkheidsgraad...</p>
+                           </div>`
+                    }
+                </div>`;
+            } else if (roomData.status === 'reading' || roomData.status === 'answering' || roomData.status === 'reveal') {
+                const isReading = roomData.status === 'reading';
+                const isReveal = roomData.status === 'reveal';
+                const fastestPlayer = isReveal && roomData.lastRoundResult?.fastestId ? roomData.players?.[roomData.lastRoundResult.fastestId] : null;
+
+                mainContent = `
+                <div class="flex-1 flex flex-col items-center justify-between p-6 max-w-5xl mx-auto w-full">
+                    <!-- Categorie + Timer -->
+                    <div class="w-full flex items-center justify-between gap-4">
+                        <div class="px-4 py-2 rounded-2xl font-title font-bold text-lg flex items-center gap-2 border" style="background:${cat.color}22; border-color:${cat.color}; color:${cat.color}">
+                            <span>${cat.icon}</span><span>${cat.name}</span>
+                            <span class="text-sm text-white/90 bg-slate-900/60 px-2 py-0.5 rounded-lg">${diff?.label || ''} (${diff?.pts || 3} pt)</span>
+                        </div>
+                        ${!isReveal
+                            ? `<div class="px-5 py-2 rounded-2xl ${isReading ? 'bg-blue-600' : 'bg-rose-600 pulse-glow'} font-title text-2xl font-bold">
+                                   ${isReading ? '👀 Leestijd: ' : '⏱️ Antwoord: '} <span id="timer-display">${isReading ? roomData.settings?.readTimeSec || 10 : roomData.settings?.answerTimeSec || 10}s</span>
+                               </div>`
+                            : `<div class="px-5 py-2 rounded-2xl bg-emerald-600 font-title text-xl font-bold">✅ Uitslag!</div>`
+                        }
+                    </div>
+
+                    <!-- De Vraag -->
+                    <div class="w-full my-6 p-6 sm:p-8 rounded-3xl card-glass text-center shadow-2xl">
+                        <h2 class="font-title text-2xl sm:text-4xl font-bold leading-snug text-white">${q?.q || ''}</h2>
+                    </div>
+
+                    ${(q?.type === 'estimate' || q?.diff === 'mega') ? `
+                        <div class="w-full p-6 rounded-3xl border-2 border-fuchsia-400 bg-fuchsia-950/50 text-center">
+                            ${isReveal ? `
+                                <div class="text-fuchsia-200 text-sm uppercase tracking-wider font-bold">Het juiste getal is</div>
+                                <div class="font-title text-5xl sm:text-6xl font-bold text-yellow-300 mt-1">${q.a} ${q.unit || ''}</div>
+                                <p class="text-slate-300 text-sm mt-2">Wie er het dichtste bij zat wint +${diff?.pts || 8} punten!</p>
+                            ` : `
+                                <div class="text-4xl mb-2">🔢🔥</div>
+                                <div class="font-title text-2xl sm:text-3xl font-bold text-fuchsia-300">SCHATTINGSVRAAG!</div>
+                                <p class="text-slate-200 mt-1">Typ een getal in op je GSM. Wie er het dichtste bij zit, wint!</p>
+                            `}
+                        </div>
+                    ` : `
+                        <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            ${(q?.o || []).map((opt, idx) => {
+                                const letters = ['A', 'B', 'C', 'D'];
+                                const isCorrect = isReveal && idx === q.a;
+                                const baseCls = isCorrect
+                                    ? 'bg-emerald-600 border-emerald-300 ring-4 ring-emerald-400/50 scale-[1.02]'
+                                    : isReveal
+                                        ? 'bg-slate-800/60 border-slate-700 opacity-60'
+                                        : 'bg-slate-800/90 border-slate-600';
+                                return `
+                                <div class="p-4 sm:p-5 rounded-2xl border-2 flex items-center gap-4 text-left transition ${baseCls}">
+                                    <span class="w-10 h-10 rounded-xl bg-slate-950/50 flex items-center justify-center font-title text-xl font-bold shrink-0">${letters[idx]}</span>
+                                    <span class="font-bold text-lg sm:text-xl">${opt}</span>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    `}
+                    ${isReveal ? `
+                        <div class="w-full mt-5 p-4 rounded-2xl bg-slate-900/80 border border-slate-700">
+                            <div class="text-xs uppercase tracking-wider text-slate-400 font-bold mb-2 text-center">Overzicht antwoorden</div>
+                            <div class="flex flex-wrap justify-center gap-2">
+                                ${players.map(p => {
+                                    const a = answers[p.id];
+                                    const isEst = q?.type === 'estimate' || q?.diff === 'mega';
+                                    const ok = a?.correct;
+                                    const label = !a ? 'Geen antwoord' : isEst ? `${a.value} ${q.unit || ''}` : (ok ? 'Juist' : 'Fout');
+                                    return `
+                                    <div class="px-3 py-1.5 rounded-xl text-sm font-bold flex items-center gap-1.5 ${ok ? 'bg-emerald-700/70 border border-emerald-400 text-emerald-100' : 'bg-rose-900/60 border border-rose-500/50 text-rose-200'}">
+                                        <span>${ok ? '✅' : '❌'}</span>
+                                        <span>${p.name}</span>
+                                        <span class="text-xs opacity-80">(${label})</span>
+                                        ${a?.bonus ? '<span class="text-yellow-300">⚡</span>' : ''}
+                                    </div>`;
+                                }).join('')}
+                            </div>
+                            ${fastestPlayer ? `<p class="text-center text-yellow-300 text-sm font-bold mt-2">⚡ Snelste / Winnaar: ${fastestPlayer.name} (${(roomData.lastRoundResult.fastestMs / 1000).toFixed(2)}s)</p>` : ''}
+                        </div>
+                    ` : ''}
+                </div>`;
+            } else if (roomData.status === 'finished') {
+                const winner = players[0];
+                const runnerUp = players[1];
+                const tieBreak = winner && runnerUp && (winner.score || 0) === (runnerUp.score || 0);
+                mainContent = `
+                <div class="flex-1 flex flex-col items-center justify-center p-6 max-w-4xl mx-auto w-full text-center">
+                    <div class="text-6xl mb-2">🏆</div>
+                    <h2 class="font-title text-4xl sm:text-5xl font-bold gold-gradient mb-2">EINDUITSLAG</h2>
+                    ${tieBreak ? `<p class="text-sm text-yellow-300 font-semibold mb-4">⚡ Winnaar bepaald via snelste gemiddelde antwoordtijd!</p>` : ''}
+
+                    <div class="flex gap-2 mb-6">
+                        <button id="btn-tab-podium" class="px-5 py-2 rounded-xl font-bold text-sm ${tvShowStatsTab === 'podium' ? 'bg-yellow-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">🏆 Podium</button>
+                        <button id="btn-tab-stats" class="px-5 py-2 rounded-xl font-bold text-sm ${tvShowStatsTab === 'stats' ? 'bg-yellow-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">📊 Statistieken</button>
+                    </div>
+
+                    ${tvShowStatsTab === 'podium' ? `
+                        <div class="w-full space-y-3 max-w-xl">
+                            ${players.map((p, idx) => `
+                                <div class="p-4 rounded-2xl card-glass flex items-center justify-between ${idx === 0 ? 'border-2 border-yellow-400 bg-yellow-500/10' : ''}">
+                                    <div class="flex items-center gap-3">
+                                        <span class="font-title text-2xl w-8">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : (idx + 1) + '.'}</span>
+                                        <span class="font-bold text-xl">${p.name}</span>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="font-title text-2xl font-bold text-yellow-400">${p.score || 0} pt</div>
+                                        <div class="text-xs text-slate-400">${p.avgTimeMs !== Infinity ? (p.avgTimeMs / 1000).toFixed(2) + 's gem.' : '-'}</div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : `
+                        <div class="w-full space-y-4">
+                            <div class="w-full overflow-x-auto card-glass rounded-2xl p-4">
+                                <table class="w-full text-left text-sm">
+                                    <thead>
+                                        <tr class="text-yellow-300 border-b border-slate-700">
+                                            <th class="p-2">Speler</th>
+                                            <th class="p-2">Juist</th>
+                                            <th class="p-2">Gem. tijd</th>
+                                            <th class="p-2">Snelste ⚡</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${players.map(p => `
+                                            <tr class="border-b border-slate-800/60">
+                                                <td class="p-2 font-bold">${p.name}</td>
+                                                <td class="p-2">${p.stats?.correctCount || 0} / ${p.stats?.totalAnswered || 0}</td>
+                                                <td class="p-2">${p.avgTimeMs !== Infinity ? (p.avgTimeMs / 1000).toFixed(2) + 's' : '-'}</td>
+                                                <td class="p-2">${p.stats?.fastestCount || 0}</td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                            ${(() => {
+                                const withAvg = players.filter(p => p.avgTimeMs !== Infinity);
+                                const speedDevil = [...withAvg].sort((a,b) => a.avgTimeMs - b.avgTimeMs)[0];
+                                const doubter = [...withAvg].sort((a,b) => b.avgTimeMs - a.avgTimeMs)[0];
+                                const megaKing = [...players].sort((a,b) => (b.stats?.megaWins || 0) - (a.stats?.megaWins || 0))[0];
+                                const unlucky = [...players].sort((a,b) => (b.stats?.fastestWrongCount || 0) - (a.stats?.fastestWrongCount || 0))[0];
+                                return `
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left text-sm">
+                                    <div class="p-3 rounded-2xl card-glass border border-yellow-400/30"><span class="text-xl mr-2">⚡</span><b>Snelheidsduivel:</b> ${speedDevil?.name || '-'}</div>
+                                    <div class="p-3 rounded-2xl card-glass border border-fuchsia-400/30"><span class="text-xl mr-2">🎯</span><b>Gokkoning(in):</b> ${megaKing && (megaKing.stats?.megaWins || 0) > 0 ? megaKing.name : '-'}</div>
+                                    <div class="p-3 rounded-2xl card-glass border border-blue-400/30"><span class="text-xl mr-2">🐢</span><b>Twijfelaar:</b> ${doubter?.name || '-'}</div>
+                                    <div class="p-3 rounded-2xl card-glass border border-rose-400/30"><span class="text-xl mr-2">😭</span><b>Pechvogel:</b> ${unlucky && (unlucky.stats?.fastestWrongCount || 0) > 0 ? unlucky.name : '-'}</div>
+                                </div>`;
+                            })()}
+                        </div>
+                    `}
+
+                    <button id="btn-tv-new-room" class="mt-8 px-6 py-3 rounded-2xl gold-btn text-slate-950 font-title font-bold text-lg">
+                        🆕 Nieuwe kamer starten
+                    </button>
+                </div>`;
+            }
+
+            // Zijpaneel naast het rad/vraag met live ranglijst & racebaan (tijdens het spel)
+            const targetPts = roomData.settings?.targetScore || 25;
+            const inGame = roomData.status !== 'lobby' && roomData.status !== 'finished';
+            const sidePanel = inGame ? `
+            <aside class="w-full lg:w-80 xl:w-96 bg-slate-950/75 border-t lg:border-t-0 lg:border-l border-yellow-500/20 p-4 sm:p-5 flex flex-col shrink-0 overflow-y-auto">
+                <div class="flex items-center justify-between text-xs uppercase tracking-wider text-yellow-300 font-bold mb-3 pb-2 border-b border-slate-800">
+                    <span>🏁 Stand & Race naar ${targetPts} pt</span>
+                    <span>${players.length} spelers</span>
+                </div>
+                <div class="space-y-2.5">
+                    ${players.map((p, idx) => {
+                        const pct = Math.min(100, Math.round(((p.score || 0) / targetPts) * 100));
+                        const onFire = (p.streak || 0) >= 3;
+                        const isTurn = turnPlayer?.id === p.id;
+                        return `
+                        <div class="p-2.5 rounded-2xl ${isTurn ? 'bg-yellow-400/15 border border-yellow-400/60' : 'bg-slate-900/75 border border-slate-800'} transition-all">
+                            <div class="flex items-center justify-between text-sm font-bold mb-1.5">
+                                <span class="truncate flex items-center gap-1.5 ${isTurn ? 'text-yellow-300' : 'text-white'}">
+                                    <span class="text-xs text-slate-400 w-4">${idx + 1}.</span>
+                                    <span class="truncate">${p.name}</span>
+                                    ${onFire ? '<span>🔥</span>' : ''}
+                                    ${p.id === roomData.captainId ? '<span class="text-xs">👑</span>' : ''}
+                                </span>
+                                <span class="text-yellow-400 shrink-0 ml-2">${p.score || 0} pt</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                                <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background:${p.avatarColor || '#facc15'}"></div>
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>
+            </aside>` : '';
+
+            return `<div id="tv-screen-wrapper" class="h-[100dvh] p-3 sm:p-5 lg:p-6 box-border flex flex-col overflow-hidden transition-shadow"><div class="flex-1 flex flex-col overflow-hidden rounded-3xl border border-yellow-500/20 bg-slate-950/35 shadow-2xl min-h-0">${header}${qrModal}<div class="flex-1 flex flex-col ${inGame ? 'lg:flex-row' : ''} overflow-hidden min-h-0">${mainContent}${sidePanel}</div></div></div>`;
+        }
+
+        function renderPlayer() {
+            if (!roomData) return `<div class="p-10 text-center text-yellow-300">Verbinden met kamer...</div>`;
+            const players = getPlayerList(roomData);
+            const me = roomData.players?.[userId];
+            const isCaptain = roomData.captainId === userId;
+            const turnPlayer = getCurrentTurnPlayer(roomData);
+            const isMyTurn = turnPlayer?.id === userId;
+            const cat = roomData.currentCategory ? getCategory(roomData.currentCategory) : null;
+            const q = roomData.currentQuestionId ? getQuestion(roomData.currentQuestionId) : null;
+            const myAns = roomData.answers?.[userId];
+
+            const topBar = `
+            <div class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-950/90 border-b border-yellow-500/20 shrink-0">
+                <div>
+                    <div class="font-bold text-white text-sm flex items-center gap-1.5">
+                        <span>${me?.name || 'Speler'}</span>
+                        ${(me?.streak || 0) >= 3 ? '<span>🔥</span>' : ''}
+                        ${isCaptain ? '<span class="text-yellow-400 text-xs">👑</span>' : ''}
+                    </div>
+                    <div class="text-[11px] text-yellow-300 font-semibold">${me?.score || 0} pt • Kamer ${roomCode}</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    ${isCaptain ? `<button id="btn-cap-menu" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-yellow-400/40 text-yellow-300 text-xs font-bold">⚙️ Kapitein</button>` : ''}
+                    <button id="btn-leave-game" class="px-2.5 py-1 rounded-lg bg-rose-900/70 border border-rose-500/40 text-rose-200 text-xs font-bold">Verlaat</button>
+                </div>
+            </div>`;
+
+            const captainModal = captainMenuOpen ? `
+            <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+                <div class="w-full max-w-md max-h-[90vh] overflow-y-auto card-glass rounded-3xl p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-title text-xl font-bold text-yellow-300">⚙️ Kapitein-instellingen</h3>
+                        <button id="btn-close-cap" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
+                    </div>
+                    <div class="space-y-2 text-sm">
+                        <label class="block text-slate-300">Doelscore (punten om te winnen)</label>
+                        <input id="inp-target" type="number" value="${roomData.settings?.targetScore || 25}" class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <label class="block text-slate-300">Leestijd vraag (seconden)</label>
+                        <input id="inp-read" type="number" value="${roomData.settings?.readTimeSec || 10}" class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <label class="block text-slate-300">Antwoordtijd (seconden)</label>
+                        <input id="inp-ans" type="number" value="${roomData.settings?.answerTimeSec || 10}" class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <button id="btn-save-settings" class="w-full py-2.5 rounded-xl gold-btn text-slate-950 font-title font-bold">Opslaan</button>
+                    </div>
+                    <button id="btn-open-custom-q" class="w-full py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-yellow-300 font-bold text-sm">✍️ Eigen vragen beheren</button>
+                    <div class="pt-2 border-t border-slate-700 space-y-2">
+                        <div class="text-xs font-bold text-slate-400 uppercase">Spelers (${players.length})</div>
+                        ${players.map(p => `
+                            <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-900/70 text-sm">
+                                <span>${p.name} ${p.id === roomData.captainId ? '👑' : ''}</span>
+                                <div class="flex gap-1.5">
+                                    ${p.id !== roomData.captainId ? `<button class="btn-transfer px-2 py-1 rounded-lg bg-indigo-700 text-white text-xs" data-pid="${p.id}">Maak 👑</button>` : ''}
+                                    <button class="btn-kick px-2 py-1 rounded-lg bg-rose-800 text-white text-xs" data-pid="${p.id}">🗑️</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="pt-2 border-t border-slate-700 flex flex-col gap-2">
+                        <button id="btn-end-game" class="w-full py-2.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-bold text-sm">🏁 Stop quiz & toon uitslag</button>
+                    </div>
+                </div>
+            </div>` : '';
+
+            let body = '';
+
+            if (roomData.status === 'lobby') {
+                body = `
+                <div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+                    <div class="text-6xl mb-3">📱</div>
+                    <h2 class="font-title text-2xl font-bold text-white mb-2">Je zit in de kamer!</h2>
+                    <p class="text-slate-300 text-sm mb-6">Spelers in de lobby: <span class="text-yellow-300 font-bold">${players.length}</span></p>
+                    ${isCaptain ? `
+                        <button id="btn-start-game" class="w-full max-w-xs py-4 rounded-2xl gold-btn text-slate-950 font-title font-bold text-2xl">
+                            🚀 Start de Quiz!
+                        </button>
+                        <p class="text-xs text-slate-400 mt-3">Jij bent de kapitein (👑)!</p>
+                    ` : `
+                        <div class="px-5 py-3 rounded-2xl bg-slate-800/70 text-yellow-200 font-semibold animate-pulse">
+                            Wachten tot de kapitein start...
+                        </div>
+                    `}
+                </div>`;
+            } else if (roomData.status === 'spin') {
+                body = `
+                <div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+                    <div class="text-6xl mb-4">🎡</div>
+                    ${isMyTurn ? `
+                        <h2 class="font-title text-3xl font-bold text-yellow-300 mb-2">Jouw beurt!</h2>
+                        <p class="text-slate-300 text-sm mb-6">Draai aan het rad op het TV-scherm!</p>
+                        <button id="btn-spin" class="w-full max-w-xs py-5 rounded-3xl gold-btn text-slate-950 font-title font-bold text-2xl pulse-glow">
+                            🎲 DRAAI AAN HET RAD!
+                        </button>
+                    ` : `
+                        <h2 class="font-title text-2xl font-bold text-white mb-2">Beurt van ${turnPlayer?.name || '...'}</h2>
+                        <p class="text-slate-400">Kijk naar het TV-scherm terwijl het rad draait!</p>
+                    `}
+                </div>`;
+            } else if (roomData.status === 'choose_diff') {
+                body = `
+                <div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+                    <div class="text-5xl mb-2">${cat?.icon || '🎯'}</div>
+                    <h2 class="font-title text-2xl font-bold mb-1" style="color:${cat?.color || '#facc15'}">${cat?.name || ''}</h2>
+                    ${isMyTurn ? `
+                        <p class="text-slate-300 text-sm mb-5">Kies hoe moeilijk je vraag is:</p>
+                        <div class="w-full max-w-xs space-y-3">
+                            ${Object.entries(DIFFICULTIES).map(([key, d]) => `
+                                <button class="btn-diff w-full py-4 px-4 rounded-2xl border-2 text-white font-title font-bold text-lg flex items-center justify-between active:scale-95 transition ${d.color}" data-diff="${key}">
+                                    <span>${d.label}</span>
+                                    <span class="px-2.5 py-0.5 rounded-lg bg-slate-950/40 text-sm">${d.pts} pt</span>
+                                </button>
+                            `).join('')}
+                        </div>
+                    ` : `
+                        <p class="text-slate-300 mt-3">${turnPlayer?.name || 'De speler'} kiest de moeilijkheidsgraad...</p>
+                    `}
+                </div>`;
+            } else if (roomData.status === 'reading') {
+                body = `
+                <div class="flex-1 flex flex-col items-center justify-center p-4 text-center">
+                    <div class="text-5xl mb-2">👀</div>
+                    <h2 class="font-title text-2xl font-bold text-blue-300">Lees de vraag op TV!</h2>
+                    <div class="mt-3 px-6 py-2.5 rounded-2xl bg-blue-600 font-title text-3xl font-bold">
+                        <span id="timer-display">${roomData.settings?.readTimeSec || 10}s</span>
+                    </div>
+                    <p class="text-slate-300 text-sm mt-3 max-w-xs">${q?.q || ''}</p>
+                </div>`;
+            } else if (roomData.status === 'answering') {
+                const colors = ['bg-blue-600 border-blue-400', 'bg-pink-600 border-pink-400', 'bg-amber-600 border-amber-400', 'bg-emerald-600 border-emerald-400'];
+                const letters = ['A', 'B', 'C', 'D'];
+                const isEst = q?.type === 'estimate' || q?.diff === 'mega';
+                const canFifty = !isEst && me?.jokers?.fifty && localHiddenOpts.length === 0;
+                const canDouble = me?.jokers?.double && !localDoubleActive;
+                body = `
+                <div class="flex-1 flex flex-col justify-between p-3 max-w-md mx-auto w-full">
+                    <div class="text-center mb-2">
+                        <span class="inline-block px-4 py-1 rounded-full bg-rose-600 font-title text-lg font-bold pulse-glow">
+                            ⏱️ <span id="timer-display">${roomData.settings?.answerTimeSec || 10}s</span>
+                        </span>
+                        <p class="text-white font-bold text-sm mt-1.5 leading-snug">${q?.q || ''}</p>
+                    </div>
+                    ${myAns ? `
+                        <div class="p-6 rounded-3xl card-glass text-center">
+                            <div class="text-4xl mb-2">✔️</div>
+                            <h2 class="font-title text-xl font-bold text-yellow-300">Antwoord verstuurd!</h2>
+                            <p class="text-slate-300 text-xs mt-1">Wachten op de rest...</p>
+                        </div>
+                    ` : `
+                        <!-- Jokers balk -->
+                        <div class="flex items-center justify-center gap-2 mb-2">
+                            ${!isEst ? `<button id="btn-joker-fifty" ${canFifty ? '' : 'disabled'} class="px-3 py-1.5 rounded-xl text-xs font-bold border ${canFifty ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-800/60 border-slate-700 text-slate-500 opacity-50'}">✂️ 50/50</button>` : ''}
+                            <button id="btn-joker-double" ${canDouble ? '' : 'disabled'} class="px-3 py-1.5 rounded-xl text-xs font-bold border ${localDoubleActive ? 'bg-yellow-400 border-yellow-200 text-slate-950' : canDouble ? 'bg-amber-600 border-amber-400 text-white' : 'bg-slate-800/60 border-slate-700 text-slate-500 opacity-50'}">⚡ ${localDoubleActive ? 'x2 ACTIEF!' : 'x2 Punten'}</button>
+                        </div>
+                        ${isEst ? `
+                            <div class="space-y-3">
+                                <div class="p-3 rounded-2xl bg-fuchsia-950/60 border border-fuchsia-400 text-center">
+                                    <div class="text-xs font-bold text-fuchsia-200 mb-1.5">🔥 Kei-mega-moeilijk! Typ je beste gok:</div>
+                                    <input id="inp-estimate" type="number" step="any" placeholder="Bv. 1234"
+                                        class="w-full px-4 py-3 rounded-2xl bg-slate-900 border-2 border-fuchsia-400 text-white text-center font-title text-2xl font-bold focus:outline-none" />
+                                </div>
+                                <button id="btn-submit-estimate" class="w-full py-3.5 rounded-2xl gold-btn text-slate-950 font-title font-bold text-lg">
+                                    🚀 Verstuur mijn gok!
+                                </button>
+                            </div>
+                        ` : `
+                            <div class="grid grid-cols-1 gap-2">
+                                ${(q?.o || []).map((opt, idx) => {
+                                    const hidden = localHiddenOpts.includes(idx);
+                                    return `
+                                    <button class="btn-answer p-3 rounded-2xl border-2 text-left font-bold text-base text-white flex items-center gap-3 active:scale-95 transition ${colors[idx]} ${hidden ? 'opacity-20 pointer-events-none' : ''}" data-opt="${idx}">
+                                        <span class="w-8 h-8 rounded-xl bg-slate-950/40 flex items-center justify-center font-title shrink-0">${letters[idx]}</span>
+                                        <span class="leading-tight">${opt}</span>
+                                    </button>`;
+                                }).join('')}
+                            </div>
+                        `}
+                    `}
+                </div>`;
+            } else if (roomData.status === 'reveal') {
+                const isCorrect = myAns?.correct;
+                const isEstimate = q?.type === 'estimate' || q?.diff === 'mega';
+                const letters = ['A', 'B', 'C', 'D'];
+                const correctText = q ? (isEstimate ? `${q.a} ${q.unit || ''}` : `${letters[q.a]}: ${q.o[q.a]}`) : '';
+                body = `
+                <div class="flex-1 flex flex-col items-center justify-center p-4 text-center">
+                    <div class="text-5xl mb-2">${isCorrect ? '🎉' : '😢'}</div>
+                    <h2 class="font-title text-2xl font-bold ${isCorrect ? 'text-emerald-400' : 'text-rose-400'}">
+                        ${isCorrect ? (isEstimate ? 'DICHTST BIJ!' : 'JUIST!') : myAns ? 'Helaas, niet gewonnen!' : 'Te laat!'}
+                    </h2>
+                    <div class="mt-2 px-4 py-1.5 rounded-2xl bg-emerald-900/70 border border-emerald-400/60 text-emerald-200 text-sm font-bold">
+                        ✅ Juiste antwoord: <span class="text-white">${correctText}</span>
+                    </div>
+                    ${myAns?.bonus ? `<div class="mt-1.5 px-3 py-0.5 rounded-full bg-yellow-400 text-slate-950 text-xs font-bold">⚡ +1 Snelheidsbonus!</div>` : ''}
+                    <p class="text-slate-300 mt-3 text-sm">Jouw score: <span class="text-yellow-300 font-bold text-lg">${me?.score || 0} pt</span></p>
+                    ${isCaptain ? `
+                        <button id="btn-next-round" class="mt-5 w-full max-w-xs py-3.5 rounded-2xl gold-btn text-slate-950 font-title font-bold text-lg">
+                            ${roomData.lastRoundResult?.winnerReached ? '🏆 Toon Einduitslag!' : '➡️ Volgende ronde'}
+                        </button>
+                    ` : `<p class="mt-4 text-xs text-slate-400">Wachten op de kapitein...</p>`}
+                </div>`;
+            } else if (roomData.status === 'finished') {
+                body = `
+                <div class="flex-1 flex flex-col items-center justify-center p-4 text-center">
+                    <div class="text-5xl mb-2">🏆</div>
+                    <h2 class="font-title text-2xl font-bold gold-gradient">Einde van het spel!</h2>
+                    <p class="text-slate-200 mt-1 text-sm">Jouw eindscore: <span class="text-yellow-400 font-bold text-xl">${me?.score || 0} pt</span></p>
+                    <p class="text-slate-400 text-xs mt-2">Kijk op het TV-scherm voor het podium en alle awards!</p>
+                    ${isCaptain ? `
+                        <button id="btn-restart-same" class="mt-5 w-full max-w-xs py-3 rounded-2xl gold-btn text-slate-950 font-title font-bold text-base">
+                            🔄 Nieuwe quiz (dezelfde spelers)
+                        </button>
+                    ` : ''}
+                </div>`;
+            }
+
+            const reactionBar = `
+            <div class="px-3 pt-2 pb-14 sm:pb-2 bg-slate-950/85 border-t border-slate-800 flex items-center justify-center gap-3 shrink-0">
+                ${['🎉', '😂', '😱', '👏', '💩'].map(em => `
+                    <button class="btn-emoji w-10 h-10 rounded-full bg-slate-800/90 hover:bg-slate-700 active:scale-90 transition text-xl flex items-center justify-center border border-slate-700" data-emoji="${em}">${em}</button>
+                `).join('')}
+            </div>`;
+
+            return `<div class="min-h-[100dvh] flex flex-col">${topBar}${captainModal}${body}${reactionBar}</div>`;
+        }
+
+        function bindPlayerEvents() {
+            document.getElementById('btn-leave-game')?.addEventListener('click', () => removePlayer(userId));
+            document.getElementById('btn-cap-menu')?.addEventListener('click', () => {
+                captainMenuOpen = !captainMenuOpen;
+                render();
+            });
+            document.getElementById('btn-close-cap')?.addEventListener('click', () => {
+                captainMenuOpen = false;
+                render();
+            });
+            document.getElementById('btn-save-settings')?.addEventListener('click', async () => {
+                const t = document.getElementById('inp-target')?.value;
+                const r = document.getElementById('inp-read')?.value;
+                const a = document.getElementById('inp-ans')?.value;
+                await updateSettings('targetScore', t);
+                await updateSettings('readTimeSec', r);
+                await updateSettings('answerTimeSec', a);
+                captainMenuOpen = false;
+                render();
+            });
+            document.querySelectorAll('.btn-transfer').forEach(btn => {
+                btn.addEventListener('click', () => transferCaptain(btn.dataset.pid));
+            });
+            document.querySelectorAll('.btn-kick').forEach(btn => {
+                btn.addEventListener('click', () => removePlayer(btn.dataset.pid));
+            });
+            document.getElementById('btn-restart-same')?.addEventListener('click', restartSamePlayers);
+            document.getElementById('btn-end-game')?.addEventListener('click', endGameNow);
+            document.getElementById('btn-start-game')?.addEventListener('click', startGame);
+            document.getElementById('btn-spin')?.addEventListener('click', spinWheelAction);
+            document.querySelectorAll('.btn-diff').forEach(btn => {
+                btn.addEventListener('click', () => chooseDifficulty(btn.dataset.diff));
+            });
+            document.querySelectorAll('.btn-answer').forEach(btn => {
+                btn.addEventListener('click', () => submitAnswer(Number(btn.dataset.opt)));
+            });
+            document.getElementById('btn-submit-estimate')?.addEventListener('click', () => {
+                submitEstimate(document.getElementById('inp-estimate')?.value);
+            });
+            document.getElementById('btn-joker-fifty')?.addEventListener('click', useFiftyFiftyJoker);
+            document.getElementById('btn-joker-double')?.addEventListener('click', () => {
+                if (!roomData?.players?.[userId]?.jokers?.double) return;
+                localDoubleActive = !localDoubleActive;
+                showToast(localDoubleActive ? "x2 Verdubbelaar geactiveerd!" : "x2 Verdubbelaar uitgezet.", "⚡");
+                render();
+            });
+            document.querySelectorAll('.btn-emoji').forEach(btn => {
+                btn.addEventListener('click', () => sendEmojiReaction(btn.dataset.emoji));
+            });
+            document.getElementById('btn-next-round')?.addEventListener('click', nextRoundOrFinish);
+        }
+
+        // Start de app direct (geen wachttijd op authenticatie!)
+        render();
+    </script>
+</body>
+</html>
