@@ -87,6 +87,15 @@
             from { box-shadow: inset 0 0 0 6px rgba(244, 63, 94, 0.65), inset 0 0 35px rgba(244, 63, 94, 0.35); }
             to { box-shadow: inset 0 0 0 12px rgba(244, 63, 94, 0.95), inset 0 0 75px rgba(244, 63, 94, 0.75); }
         }
+        /* Flashy intro voor de logische tussenronde */
+        @keyframes popBanner {
+            0% { transform: scale(0.6) rotate(-3deg); opacity: 0; }
+            60% { transform: scale(1.06) rotate(1deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .logic-intro-pop {
+            animation: popBanner 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+        }
     </style>
 </head>
 <body class="antialiased selection:bg-yellow-400 selection:text-slate-900">
@@ -675,7 +684,8 @@
                 settings: {
                     targetScore: 25,
                     readTimeSec: 10,
-                    answerTimeSec: 10
+                    answerTimeSec: 10,
+                    logicAnswerTimeSec: 20
                 },
                 captainId: null,
                 turnOrder: [],
@@ -872,7 +882,7 @@
         function syncTimerLoop() {
             if (localTimerInterval) clearInterval(localTimerInterval);
             if (!roomData) return;
-            if (roomData.status !== 'reading' && roomData.status !== 'answering') return;
+            if (roomData.status !== 'reading' && roomData.status !== 'answering' && roomData.status !== 'logic_intro') return;
 
             localTimerInterval = setInterval(async () => {
                 if (!roomData) return;
@@ -900,9 +910,17 @@
                     const ansIds = Object.keys(roomData.answers || {});
                     const allAnswered = pIds.length > 0 && ansIds.length >= pIds.length;
 
-                    if (roomData.status === 'reading' && remMs <= 0) {
+                    if (roomData.status === 'logic_intro' && remMs <= 0) {
                         clearInterval(localTimerInterval);
-                        const ansMs = (roomData.settings?.answerTimeSec || 10) * 1000;
+                        const readMs = (roomData.settings?.readTimeSec || 10) * 1000;
+                        await update(roomRef(roomCode), {
+                            status: 'reading',
+                            phaseEndsAt: Date.now() + readMs
+                        });
+                    } else if (roomData.status === 'reading' && remMs <= 0) {
+                        clearInterval(localTimerInterval);
+                        const isLogic = roomData.currentCategory === 'logic';
+                        const ansMs = (isLogic ? (roomData.settings?.logicAnswerTimeSec || 20) : (roomData.settings?.answerTimeSec || 10)) * 1000;
                         lastTickSec = null;
                         await update(roomRef(roomCode), {
                             status: 'answering',
@@ -1226,17 +1244,16 @@
                 let candidates = LOGIC_QUESTIONS.filter(q => !used.includes(q.id));
                 if (candidates.length === 0) candidates = LOGIC_QUESTIONS;
                 const q = candidates[Math.floor(Math.random() * candidates.length)];
-                const readMs = (roomData.settings?.readTimeSec || 10) * 1000;
 
                 await update(roomRef(roomCode), {
-                    status: 'reading',
+                    status: 'logic_intro',
                     roundNumber: nextRound,
                     currentTurnIndex: nextIdx,
                     currentCategory: 'logic',
                     currentDifficulty: 'logic',
                     currentQuestionId: q.id,
                     usedQuestionIds: [...used, q.id],
-                    phaseEndsAt: Date.now() + readMs,
+                    phaseEndsAt: Date.now() + 4000,
                     answers: {},
                     lastRoundResult: null
                 });
@@ -1475,6 +1492,8 @@
         }
 
         function renderHome() {
+            const params = new URLSearchParams(window.location.search);
+            const hasJoinCode = Boolean(params.get('code'));
             return `
             <div class="flex-1 flex flex-col items-center justify-center p-5 max-w-xl mx-auto w-full text-center">
                 ${getQuizmasterSVG("w-36 h-36 sm:w-44 sm:h-44 mb-4")}
@@ -1502,7 +1521,8 @@
                         </div>
                     </div>
 
-                    <!-- TV Scherm (Laptop) -->
+                    ${hasJoinCode ? '' : `
+                    <!-- TV Scherm (Laptop) - alleen zichtbaar zonder kamercode in de link -->
                     <div class="card-glass rounded-3xl p-4 sm:p-5 space-y-2.5 text-center">
                         <button id="btn-host-tv" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 border border-indigo-400 text-white font-title font-bold text-lg shadow-lg transition">
                             📺 Start als TV-Scherm (Laptop)
@@ -1510,7 +1530,7 @@
                         <button id="btn-open-custom-q" class="w-full py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-yellow-300 font-semibold text-sm transition">
                             ✍️ Eigen vragen toevoegen (${QUESTIONS_DB.length + loadCustomQuestions().length} vragen)
                         </button>
-                    </div>
+                    </div>`}
                 </div>
             </div>`;
         }
@@ -1603,6 +1623,21 @@
                                <p class="text-slate-200 text-sm mt-0.5">${turnPlayer?.name || 'Speler'} kiest de moeilijkheidsgraad...</p>
                            </div>`
                     }
+                </div>`;
+            } else if (roomData.status === 'logic_intro') {
+                mainContent = `
+                <div class="flex-1 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-teal-950/70 via-slate-900/50 to-emerald-950/70">
+                    <div class="logic-intro-pop p-8 sm:p-10 rounded-[2.5rem] border-4 border-teal-400 bg-slate-900/90 shadow-2xl max-w-2xl">
+                        <div class="text-7xl sm:text-8xl mb-3 animate-bounce">🧩</div>
+                        <div class="inline-block px-4 py-1 rounded-full bg-teal-500/20 border border-teal-400 text-teal-300 font-bold uppercase tracking-widest text-sm mb-3">
+                            Ronde ${roomData.roundNumber} • Speciale Bonusronde
+                        </div>
+                        <h2 class="font-title text-4xl sm:text-6xl font-bold text-white leading-tight mb-3">
+                            LOGISCHE<br/><span class="text-teal-300">TUSSENRONDE!</span>
+                        </h2>
+                        <p class="text-lg text-slate-200">Extra tijd (${roomData.settings?.logicAnswerTimeSec || 20}s) • Alleen grote keuzeknoppen!</p>
+                        <div class="mt-5 font-title text-2xl text-yellow-300">Start over <span id="timer-display">4s</span>...</div>
+                    </div>
                 </div>`;
             } else if (roomData.status === 'reading' || roomData.status === 'answering' || roomData.status === 'reveal') {
                 const isReading = roomData.status === 'reading';
@@ -1843,6 +1878,8 @@
                         <input id="inp-read" type="number" value="${roomData.settings?.readTimeSec || 10}" class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
                         <label class="block text-slate-300">Antwoordtijd (seconden)</label>
                         <input id="inp-ans" type="number" value="${roomData.settings?.answerTimeSec || 10}" class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <label class="block text-slate-300">Antwoordtijd tussenronde (seconden)</label>
+                        <input id="inp-logic-ans" type="number" value="${roomData.settings?.logicAnswerTimeSec || 20}" class="w-full p-2.5 rounded-xl bg-slate-900 border border-teal-500 text-white"/>
                         <button id="btn-save-settings" class="w-full py-2.5 rounded-xl gold-btn text-slate-950 font-title font-bold">Opslaan</button>
                     </div>
                     <button id="btn-open-custom-q" class="w-full py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-yellow-300 font-bold text-sm">✍️ Eigen vragen beheren</button>
@@ -1909,13 +1946,21 @@
                             ${Object.entries(DIFFICULTIES).map(([key, d]) => `
                                 <button class="btn-diff w-full py-4 px-4 rounded-2xl border-2 text-white font-title font-bold text-lg flex items-center justify-between active:scale-95 transition ${d.color}" data-diff="${key}">
                                     <span>${d.label}</span>
-                                    <span class="px-2.5 py-0.5 rounded-lg bg-slate-950/40 text-sm">${d.pts} pt</span>
+                                    <span class="bg-slate-950/35 px-3 py-1 rounded-xl text-sm">${d.pts} pt</span>
                                 </button>
                             `).join('')}
                         </div>
                     ` : `
-                        <p class="text-slate-300 mt-3">${turnPlayer?.name || 'De speler'} kiest de moeilijkheidsgraad...</p>
+                        <p class="text-slate-300 mt-2">Wachten tot <span class="text-yellow-300 font-bold">${turnPlayer?.name || 'de speler'}</span> de moeilijkheidsgraad kiest...</p>
                     `}
+                </div>`;
+            } else if (roomData.status === 'logic_intro') {
+                body = `
+                <div class="flex-1 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-teal-950/60 to-transparent">
+                    <div class="text-7xl mb-3 animate-bounce">🧩</div>
+                    <h2 class="font-title text-3xl font-bold text-teal-300 mb-2">TUSSENRONDE!</h2>
+                    <p class="text-slate-200 text-sm mb-4">Kijk naar het TV-scherm! Je krijgt ${roomData.settings?.logicAnswerTimeSec || 20} seconden en alleen grote knoppen.</p>
+                    <div class="px-5 py-2 rounded-2xl bg-teal-600 font-title text-2xl font-bold">Start over <span id="timer-display">4s</span></div>
                 </div>`;
             } else if (roomData.status === 'reading') {
                 body = `
@@ -2039,9 +2084,11 @@
                 const t = document.getElementById('inp-target')?.value;
                 const r = document.getElementById('inp-read')?.value;
                 const a = document.getElementById('inp-ans')?.value;
+                const la = document.getElementById('inp-logic-ans')?.value;
                 await updateSettings('targetScore', t);
                 await updateSettings('readTimeSec', r);
                 await updateSettings('answerTimeSec', a);
+                await updateSettings('logicAnswerTimeSec', la);
                 captainMenuOpen = false;
                 render();
             });
