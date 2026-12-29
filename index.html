@@ -425,6 +425,7 @@
         let wheelRenderedRotation = 0;
         let captainMenuOpen = false;
         let customQuestionsModalOpen = false;
+        let tvSetupModalOpen = false;
         let tvQrModalOpen = false;
         let tvShowStatsTab = 'podium'; // 'podium' | 'stats'
         let soundEnabled = true;
@@ -673,20 +674,23 @@
         // ==========================================
         // 6. FIREBASE ACTIES (REALTIME DATABASE)
         // ==========================================
-        async function createTVRoom() {
+        async function createTVRoom(customSettings = null) {
             const code = generateRoomCode();
+            const settings = customSettings || {
+                targetScore: 100,
+                readTimeSec: 10,
+                answerTimeSec: 10,
+                enableLogicRounds: true,
+                logicAnswerTimeSec: 20,
+                questionSource: 'both' // 'both' | 'builtin' | 'custom'
+            };
             const initialData = {
                 code,
                 hostId: userId,
                 createdAt: Date.now(),
                 status: 'lobby',
                 roundNumber: 0,
-                settings: {
-                    targetScore: 25,
-                    readTimeSec: 10,
-                    answerTimeSec: 10,
-                    logicAnswerTimeSec: 20
-                },
+                settings,
                 captainId: null,
                 turnOrder: [],
                 currentTurnIndex: 0,
@@ -708,6 +712,7 @@
                 await set(roomRef(code), initialData);
                 roomCode = code;
                 roomData = initialData;
+                tvSetupModalOpen = false;
                 appMode = 'tv';
                 render();
                 subscribeToRoom(code);
@@ -1128,8 +1133,19 @@
             if (!roomData || !roomData.currentCategory) return;
             const used = roomData.usedQuestionIds || [];
             const globalUsed = loadGlobalUsedQuestions();
-            const allQ = getAllQuestions();
-            const pool = allQ.filter(q => q.cat === roomData.currentCategory && q.diff === diffKey);
+            const source = roomData.settings?.questionSource || 'both';
+            const customList = loadCustomQuestions();
+            const basePool = source === 'custom'
+                ? customList
+                : source === 'builtin'
+                    ? QUESTIONS_DB
+                    : [...QUESTIONS_DB, ...customList];
+
+            let pool = basePool.filter(q => q.cat === roomData.currentCategory && q.diff === diffKey);
+            // Veilige fallback als er voor deze categorie/moeilijkheid bv. geen eigen vragen zijn
+            if (pool.length === 0) {
+                pool = [...QUESTIONS_DB, ...customList].filter(q => q.cat === roomData.currentCategory && q.diff === diffKey);
+            }
 
             // 1. Eerst vragen die zowel in deze kamer als in vorige spellen nog niet gebruikt zijn
             let candidates = pool.filter(q => !used.includes(q.id) && !globalUsed.includes(q.id));
@@ -1237,9 +1253,10 @@
             }
             const nextRound = (roomData.roundNumber || 1) + 1;
             const nextIdx = ((roomData.currentTurnIndex || 0) + 1) % Math.max(1, (roomData.turnOrder || []).length);
+            const logicEnabled = roomData.settings?.enableLogicRounds !== false;
 
-            // Optie B: Elke 5e ronde is automatisch een Logische Tussendoor-ronde (met alleen keuzeknoppen!)
-            if (nextRound % 5 === 0) {
+            // Optie B: Elke 5e ronde is automatisch een Logische Tussendoor-ronde (als ingeschakeld!)
+            if (logicEnabled && nextRound % 5 === 0) {
                 const used = roomData.usedQuestionIds || [];
                 let candidates = LOGIC_QUESTIONS.filter(q => !used.includes(q.id));
                 if (candidates.length === 0) candidates = LOGIC_QUESTIONS;
@@ -1369,29 +1386,34 @@
                             <option value="hard">Heel moeilijk (5 pt)</option>
                         </select>
                         <input id="cq-q" type="text" placeholder="Jouw vraag..." class="sm:col-span-2 p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
-                        <input id="cq-o0" type="text" placeholder="Optie A" class="p-2 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
-                        <input id="cq-o1" type="text" placeholder="Optie B" class="p-2 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
-                        <input id="cq-o2" type="text" placeholder="Optie C" class="p-2 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
-                        <input id="cq-o3" type="text" placeholder="Optie D" class="p-2 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
-                        <select id="cq-a" class="sm:col-span-2 p-2.5 rounded-xl bg-slate-900 border border-emerald-500 text-emerald-300 font-bold">
+                        <input id="cq-o0" type="text" placeholder="Optie A" class="p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <input id="cq-o1" type="text" placeholder="Optie B" class="p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <input id="cq-o2" type="text" placeholder="Optie C" class="p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <input id="cq-o3" type="text" placeholder="Optie D" class="p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white"/>
+                        <select id="cq-a" class="sm:col-span-2 p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white">
                             <option value="0">Juiste antwoord: A</option>
                             <option value="1">Juiste antwoord: B</option>
                             <option value="2">Juiste antwoord: C</option>
                             <option value="3">Juiste antwoord: D</option>
                         </select>
+                        <button id="btn-save-custom-q" class="sm:col-span-2 py-3 rounded-2xl gold-btn text-slate-950 font-title font-bold text-lg">
+                            ➕ Vraag opslaan
+                        </button>
                     </div>
-                    <button id="btn-add-custom-q" class="w-full py-2.5 rounded-xl gold-btn text-slate-950 font-title font-bold text-lg">➕ Vraag opslaan</button>
-                    <div class="pt-2 border-t border-slate-700 space-y-2">
-                        <div class="text-sm font-bold text-yellow-200">Jouw eigen vragen (${customList.length}):</div>
-                        ${customList.length === 0 ? `<div class="text-xs text-slate-400 italic">Nog geen eigen vragen toegevoegd.</div>` : customList.map(cq => `
-                            <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-700 flex items-center justify-between gap-2 text-xs">
-                                <div>
-                                    <span class="font-bold text-yellow-300">${getCategory(cq.cat).icon}</span>
-                                    <span>${cq.q}</span>
+                    <div class="pt-3 border-t border-slate-700 space-y-2">
+                        <div class="text-xs font-bold text-yellow-300 uppercase">Jouw eigen vragen (${customList.length}):</div>
+                        ${customList.length === 0
+                            ? `<p class="text-xs text-slate-400 italic">Nog geen eigen vragen toegevoegd.</p>`
+                            : customList.map(item => `
+                                <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-700 flex items-center justify-between gap-2 text-xs">
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-white truncate">${item.q}</div>
+                                        <div class="text-slate-400">${getCategory(item.cat).icon} ${getCategory(item.cat).name} • ${DIFFICULTIES[item.diff]?.label || item.diff}</div>
+                                    </div>
+                                    <button class="btn-del-custom-q px-2.5 py-1 rounded-lg bg-rose-800 hover:bg-rose-700 text-white font-bold shrink-0" data-qid="${item.id}">🗑️</button>
                                 </div>
-                                <button class="btn-del-cq px-2 py-1 rounded-lg bg-rose-800 text-white" data-id="${cq.id}">🗑️</button>
-                            </div>
-                        `).join('')}
+                            `).join('')
+                        }
                     </div>
                 </div>
             </div>`;
@@ -1406,49 +1428,124 @@
                 customQuestionsModalOpen = false;
                 render();
             });
-            document.getElementById('btn-add-custom-q')?.addEventListener('click', () => {
-                const cat = document.getElementById('cq-cat')?.value;
-                const diff = document.getElementById('cq-diff')?.value;
-                const q = document.getElementById('cq-q')?.value.trim();
-                const o = [0,1,2,3].map(i => document.getElementById(`cq-o${i}`)?.value.trim());
+            document.getElementById('btn-save-custom-q')?.addEventListener('click', () => {
+                const cat = document.getElementById('cq-cat')?.value || 'geo';
+                const diff = document.getElementById('cq-diff')?.value || 'standard';
+                const qText = (document.getElementById('cq-q')?.value || '').trim();
+                const o0 = (document.getElementById('cq-o0')?.value || '').trim();
+                const o1 = (document.getElementById('cq-o1')?.value || '').trim();
+                const o2 = (document.getElementById('cq-o2')?.value || '').trim();
+                const o3 = (document.getElementById('cq-o3')?.value || '').trim();
                 const a = Number(document.getElementById('cq-a')?.value || 0);
-                if (!q || o.some(opt => !opt)) {
-                    showToast("Vul de vraag en alle 4 opties in!", "⚠️");
+
+                if (!qText || !o0 || !o1 || !o2 || !o3) {
+                    showToast("Vul de vraag en alle 4 de antwoordopties in!", "⚠️");
                     return;
                 }
-                const list = loadCustomQuestions();
-                list.push({ id: 'cust_' + Date.now(), cat, diff, q, o, a });
+                const list = [...loadCustomQuestions()];
+                list.push({
+                    id: 'custom_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    cat,
+                    diff,
+                    q: qText,
+                    o: [o0, o1, o2, o3],
+                    a
+                });
                 saveCustomQuestions(list);
-                showToast("Eigen vraag toegevoegd!", "✅");
+                showToast("Eigen vraag opgeslagen in Firebase!", "✅");
                 render();
             });
-            document.querySelectorAll('.btn-del-cq').forEach(btn => {
+            document.querySelectorAll('.btn-del-custom-q').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    const id = btn.dataset.id;
-                    const list = loadCustomQuestions().filter(item => item.id !== id);
+                    const qid = btn.dataset.qid;
+                    const list = loadCustomQuestions().filter(item => item.id !== qid);
                     saveCustomQuestions(list);
-                    showToast("Vraag verwijderd.", "🗑️");
+                    showToast("Eigen vraag verwijderd.", "🗑️");
                     render();
                 });
             });
         }
 
-        // ==========================================
-        // 7. SCHERMEN RENDEREN
-        // ==========================================
+        function renderTVSetupModal() {
+            if (!tvSetupModalOpen) return '';
+            const customCount = loadCustomQuestions().length;
+            return `
+            <div class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+                <div class="w-full max-w-md max-h-[90dvh] overflow-y-auto card-glass rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl border-2 border-yellow-400/50 text-left">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-title text-2xl font-bold text-yellow-300">📺 Quiz instellen</h3>
+                        <button id="btn-close-tv-setup" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+                    </div>
+                    <div class="space-y-3 text-sm">
+                        <div>
+                            <label class="block text-slate-200 font-semibold mb-1">🎯 Puntentotaal om te winnen</label>
+                            <input id="setup-target" type="number" min="10" max="500" value="100" class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white font-bold"/>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-slate-200 font-semibold mb-1">👀 Leestijd (sec)</label>
+                                <input id="setup-read" type="number" min="3" max="60" value="10" class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white font-bold"/>
+                            </div>
+                            <div>
+                                <label class="block text-slate-200 font-semibold mb-1">⏱️ Antwoordtijd (sec)</label>
+                                <input id="setup-ans" type="number" min="5" max="60" value="10" class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white font-bold"/>
+                            </div>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-slate-900/70 border border-teal-500/40 space-y-2">
+                            <label class="flex items-center justify-between cursor-pointer">
+                                <span class="text-teal-200 font-bold">🧩 Met logische tussenrondes</span>
+                                <input id="setup-logic-enabled" type="checkbox" checked class="w-5 h-5 accent-teal-500"/>
+                            </label>
+                            <div>
+                                <label class="block text-slate-300 text-xs mb-1">Antwoordtijd tussenrondes (sec)</label>
+                                <input id="setup-logic-ans" type="number" min="5" max="90" value="20" class="w-full p-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold"/>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-slate-200 font-semibold mb-1">❓ Welke vragen gebruiken?</label>
+                            <select id="setup-source" class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white font-semibold">
+                                <option value="both" selected>Beide (computer + eigen vragen)</option>
+                                <option value="builtin">Enkel vragen van de computer (${QUESTIONS_DB.length})</option>
+                                <option value="custom" ${customCount === 0 ? 'disabled' : ''}>Enkel eigen vragen (${customCount})</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button id="btn-confirm-tv-setup" class="w-full py-3.5 rounded-2xl gold-btn text-slate-950 font-title font-bold text-xl">
+                        🚀 Start TV-kamer!
+                    </button>
+                </div>
+            </div>`;
+        }
+
         function render() {
             const root = document.getElementById('app');
             if (!root) return;
 
             if (appMode === 'home') {
-                root.innerHTML = renderHome() + renderCustomQuestionsModal();
+                root.innerHTML = renderHome() + renderTVSetupModal() + renderCustomQuestionsModal();
                 const params = new URLSearchParams(window.location.search);
                 const prefillCode = params.get('code');
                 const codeInp = document.getElementById('join-code');
                 if (prefillCode && codeInp && !codeInp.value) {
                     codeInp.value = prefillCode.toUpperCase();
                 }
-                document.getElementById('btn-host-tv')?.addEventListener('click', createTVRoom);
+                document.getElementById('btn-host-tv')?.addEventListener('click', () => {
+                    tvSetupModalOpen = true;
+                    render();
+                });
+                document.getElementById('btn-close-tv-setup')?.addEventListener('click', () => {
+                    tvSetupModalOpen = false;
+                    render();
+                });
+                document.getElementById('btn-confirm-tv-setup')?.addEventListener('click', () => {
+                    const targetScore = Math.max(1, Number(document.getElementById('setup-target')?.value) || 100);
+                    const readTimeSec = Math.max(1, Number(document.getElementById('setup-read')?.value) || 10);
+                    const answerTimeSec = Math.max(1, Number(document.getElementById('setup-ans')?.value) || 10);
+                    const enableLogicRounds = Boolean(document.getElementById('setup-logic-enabled')?.checked);
+                    const logicAnswerTimeSec = Math.max(1, Number(document.getElementById('setup-logic-ans')?.value) || 20);
+                    const questionSource = document.getElementById('setup-source')?.value || 'both';
+                    createTVRoom({ targetScore, readTimeSec, answerTimeSec, enableLogicRounds, logicAnswerTimeSec, questionSource });
+                });
                 document.getElementById('btn-join-player')?.addEventListener('click', () => {
                     const code = document.getElementById('join-code')?.value;
                     const name = document.getElementById('join-name')?.value;
